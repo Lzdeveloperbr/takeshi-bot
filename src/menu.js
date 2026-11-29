@@ -28,6 +28,7 @@ export function menuMessage(groupJid) {
 ▢
 ▢ • ${prefix}backup
 ▢ • ${prefix}bc
+▢ • ${prefix}dar-moedas
 ▢ • ${prefix}exec
 ▢ • ${prefix}get-group-id
 ▢ • ${prefix}grupos
@@ -66,6 +67,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}ativar-cmd
 ▢ • ${prefix}auto-sticker (1/0)
 ▢ • ${prefix}ban
+▢ • ${prefix}blacklist
 ▢ • ${prefix}cmds-desativados
 ▢ • ${prefix}delete
 ▢ • ${prefix}delete-auto-responder
@@ -92,6 +94,8 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}set-foto
 ▢ • ${prefix}set-proxy
 ▢ • ${prefix}set-regras
+▢ • ${prefix}sortear-rifa
+▢ • ${prefix}unblacklist
 ▢ • ${prefix}unmute
 ▢ • ${prefix}welcome (1/0)
 ▢
@@ -135,14 +139,17 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}admins
 ▢ • ${prefix}aleatorio
 ▢ • ${prefix}aniversariantes
+▢ • ${prefix}base64
 ▢ • ${prefix}calc
 ▢ • ${prefix}clima
 ▢ • ${prefix}contar
+▢ • ${prefix}cor
 ▢ • ${prefix}cotacao
 ▢ • ${prefix}dias-ate
 ▢ • ${prefix}encurtar
 ▢ • ${prefix}idade
 ▢ • ${prefix}imc
+▢ • ${prefix}kcal
 ▢ • ${prefix}lembrete
 ▢ • ${prefix}niver
 ▢ • ${prefix}qrcode
@@ -166,6 +173,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}dominio
 ▢ • ${prefix}feriados
 ▢ • ${prefix}isbn
+▢ • ${prefix}nasa
 ▢ • ${prefix}taxas
 ▢
 ╰━━─「🔎」─━━
@@ -248,9 +256,15 @@ export function menuMessage(groupJid) {
 ▢
 ▢ • ${prefix}apostar
 ▢ • ${prefix}carteira
+▢ • ${prefix}cassino
+▢ • ${prefix}depositar
 ▢ • ${prefix}diario
 ▢ • ${prefix}pix
 ▢ • ${prefix}ricos
+▢ • ${prefix}rifa
+▢ • ${prefix}roleta
+▢ • ${prefix}roubar
+▢ • ${prefix}sacar
 ▢
 ╰━━─「💰」─━━
 
@@ -266,6 +280,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}quiz
 ▢ • ${prefix}r (responder o quiz)
 ▢ • ${prefix}rolar (dados de RPG)
+▢ • ${prefix}velha (jogo da velha)
 ▢
 ╰━━─「🎮」─━━
 
@@ -386,6 +401,10 @@ const MENU_SECTIONS = [
       { title: "Mais ricos do grupo", run: "ricos" },
       { title: "Apostar moedas", info: "apostar" },
       { title: "Transferir moedas", info: "pix" },
+      { title: "Cassino (caça-níquel)", info: "cassino" },
+      { title: "Roubar alguém", info: "roubar" },
+      { title: "Rifa do grupo", run: "rifa" },
+      { title: "Guardar no banco", info: "depositar" },
       { title: "Meu nível", run: "nivel" },
     ],
   },
@@ -395,12 +414,12 @@ const MENU_SECTIONS = [
       { title: "Quiz", run: "quiz" },
       { title: "Adivinhe o número", run: "adivinhar" },
       { title: "Forca", run: "forca" },
+      { title: "Jogo da velha", info: "velha" },
       { title: "Placar dos jogos", run: "placar" },
       { title: "Verdade ou desafio", run: "vd" },
       { title: "Eu nunca", run: "eu-nunca" },
       { title: "Pedra, papel e tesoura", run: "ppt pedra" },
       { title: "Cara ou coroa", run: "moeda" },
-      { title: "Dado", info: "dado" },
       { title: "Dados de RPG (d20)", run: "rolar" },
     ],
   },

@@ -2,7 +2,7 @@
 
 ![Takeshi Bot](./assets/images/takeshi-bot.png)
 
-[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.26.0-blue)](https://github.com/guiireal/takeshi-bot)
+[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.27.0-blue)](https://github.com/guiireal/takeshi-bot)
 [![Tests](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml/badge.svg)](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml)
 
 > Base para bots de WhatsApp multifuncional com diversos comandos prontos.
@@ -26,6 +26,8 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 👥 Grupo | `/add`, `/aprovar`, `/set-desc`, `/set-foto`, `/revogar-link`, `/grupo`, `/enquete`, `/regras` + `/set-regras`, `/rank`, `/inativos`, anti-flood (`/anti-flood`) e palavras proibidas (`/anti-palavra`, `/add-palavra`), boas-vindas com `@group`, `@count` e `@prefix` |
 | 🎮 Jogos e brincadeiras | `/quiz`, `/adivinhar` + `/placar`, `/vd` (verdade ou desafio), `/eu-nunca`, `/piada`, `/cantada`, `/curiosidade`, `/casal-do-dia`, `/top5`, `/ship`, `/ppt`, `/moeda`, `/pergunta`, `/escolher` |
 | 💰 Economia e níveis | `/diario`, `/carteira`, `/apostar`, `/pix`, `/ricos` (moedas do jogo, ganhas também no quiz, adivinhar e forca), `/nivel` e `/forca` |
+| 🎰 Mais economia e jogos | `/cassino`, `/roleta`, `/roubar` (com multa e prisão), `/depositar` e `/sacar` (banco protegido de roubo), `/rifa` + `/sortear-rifa`, `/velha` (jogo da velha) |
+| 🧪 Utilidades extras | `/kcal`, `/cor`, `/nasa`, `/base64`; admins: `/blacklist` (remove quem voltar) |
 | 🚫 Controle | Admins desativam comandos de membro por grupo: `/desativar-cmd`, `/ativar-cmd`, `/cmds-desativados` |
 | ⏰ Automático | `/horario-grupo 22:00 08:00` fecha e abre o grupo sozinho; `/niver 25/12` e o bot parabeniza no dia; boas-vindas com a foto de perfil |
 | 👑 Dono | `/grupos` (lista os grupos), `/bc` (aviso para todos os grupos, com intervalo), `/backup` (dados no privado, sem tokens); membros falam com o dono por `/report` |
@@ -34,6 +36,8 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 🖥️ 24h | `bash scripts/setup-vps.sh` instala tudo numa VPS e cria o serviço `scarlett-bot` |
 
 O bot **não** faz consultas de dados pessoais (CPF, nome, telefone de pessoas).
+
+Alguns recursos (cassino, roleta, roubar, banco, rifa, jogo da velha, calorias, cores, NASA, Base64 e lista negra) foram inspirados na [Íris](https://github.com/KillovSky/Iris), de KillovSky (licença MIT), e reescritos para este bot.
 
 ## 🧪 Testando a versão 9.0.0-beta (migração para Zapo)
 

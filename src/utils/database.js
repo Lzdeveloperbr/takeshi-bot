@@ -29,6 +29,8 @@ const ECONOMY_FILE = "economy";
 const DISABLED_COMMANDS_FILE = "disabled-commands";
 const GROUP_SCHEDULE_FILE = "group-schedule";
 const BIRTHDAYS_FILE = "birthdays";
+const RAFFLES_FILE = "raffles";
+const BLACKLIST_FILE = "blacklist";
 const INACTIVE_GROUPS_FILE = "inactive-groups";
 const MUTE_FILE = "muted";
 const ONLY_ADMINS_FILE = "only-admins";
@@ -704,6 +706,8 @@ export function removeBannedWord(groupId, word) {
   return true;
 }
 
+const WALLET_DEFAULTS = { coins: 0, bank: 0, lastDaily: 0, streak: 0, lastSteal: 0, jailUntil: 0 };
+
 /**
  * Carteira de moedas de um membro no grupo.
  * @returns {{ coins: number, lastDaily: number, streak: number }}
@@ -711,7 +715,7 @@ export function removeBannedWord(groupId, word) {
 export function getWallet(groupId, memberId) {
   const economy = readJSON(ECONOMY_FILE, {});
 
-  return { coins: 0, lastDaily: 0, streak: 0, ...(economy[groupId]?.[memberId] || {}) };
+  return { ...WALLET_DEFAULTS, ...(economy[groupId]?.[memberId] || {}) };
 }
 
 /**
@@ -728,8 +732,8 @@ export function updateWallets(groupId, change) {
       if (typeof memberId !== "string") return target[memberId];
 
       // Cria a carteira só uma vez (e completa campos de versões antigas).
-      if (!target[memberId] || target[memberId].coins === undefined) {
-        target[memberId] = { coins: 0, lastDaily: 0, streak: 0, ...(target[memberId] || {}) };
+      if (!target[memberId] || target[memberId].bank === undefined) {
+        target[memberId] = { ...WALLET_DEFAULTS, ...(target[memberId] || {}) };
       }
 
       return target[memberId];
@@ -847,4 +851,47 @@ export function readAllDatabaseFiles() {
   }
 
   return data;
+}
+
+/**
+ * Rifa do grupo.
+ * @returns {{ tickets: Record<string, number>, pot: number }}
+ */
+export function getRaffle(groupId) {
+  const raffles = readJSON(RAFFLES_FILE, {});
+
+  return { tickets: {}, pot: 0, ...(raffles[groupId] || {}) };
+}
+
+export function saveRaffle(groupId, raffle) {
+  const raffles = readJSON(RAFFLES_FILE, {});
+
+  if (raffle) raffles[groupId] = raffle;
+  else delete raffles[groupId];
+
+  writeJSON(RAFFLES_FILE, raffles, {});
+}
+
+export function getBlacklist(groupId) {
+  const blacklist = readJSON(BLACKLIST_FILE, {});
+
+  return blacklist[groupId] || [];
+}
+
+/** @returns {boolean} false se já estava no estado pedido. */
+export function setBlacklisted(groupId, memberId, isBlacklisted) {
+  const blacklist = readJSON(BLACKLIST_FILE, {});
+  const list = new Set(blacklist[groupId] || []);
+
+  if (list.has(memberId) === isBlacklisted) {
+    return false;
+  }
+
+  if (isBlacklisted) list.add(memberId);
+  else list.delete(memberId);
+
+  blacklist[groupId] = [...list];
+  writeJSON(BLACKLIST_FILE, blacklist, {});
+
+  return true;
 }

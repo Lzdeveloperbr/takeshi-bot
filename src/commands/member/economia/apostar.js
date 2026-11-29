@@ -9,7 +9,7 @@ const WIN_CHANCE_PERCENT = 45;
 export default {
   name: "apostar",
   description: `Aposta moedas: ${WIN_CHANCE_PERCENT}% de chance de dobrar.`,
-  commands: ["apostar", "aposta", "bet", "cassino"],
+  commands: ["apostar", "aposta", "bet"],
   usage: `${PREFIX}apostar 100  (ou ${PREFIX}apostar tudo)`,
   /**
    * @param {CommandHandleProps} props
