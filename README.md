@@ -2,7 +2,7 @@
 
 ![Takeshi Bot](./assets/images/takeshi-bot.png)
 
-[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.27.0-blue)](https://github.com/guiireal/takeshi-bot)
+[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.28.0-blue)](https://github.com/guiireal/takeshi-bot)
 [![Tests](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml/badge.svg)](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml)
 
 > Base para bots de WhatsApp multifuncional com diversos comandos prontos.
@@ -28,6 +28,7 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 💰 Economia e níveis | `/diario`, `/carteira`, `/apostar`, `/pix`, `/ricos` (moedas do jogo, ganhas também no quiz, adivinhar e forca), `/nivel` e `/forca` |
 | 🎰 Mais economia e jogos | `/cassino`, `/roleta`, `/roubar` (com multa e prisão), `/depositar` e `/sacar` (banco protegido de roubo), `/rifa` + `/sortear-rifa`, `/velha` (jogo da velha) |
 | 🧪 Utilidades extras | `/kcal`, `/cor`, `/nasa`, `/base64`; admins: `/blacklist` (remove quem voltar) |
+| 🔞 Parte +18 | Desligada por padrão; admins de grupos só de adultos ligam com `/modo18 1`. Brincadeiras picantes **em texto, sem conteúdo explícito**: `/vd18`, `/eununca18`, `/cantada18`, `/piada18` (`/menu18`) |
 | 🚫 Controle | Admins desativam comandos de membro por grupo: `/desativar-cmd`, `/ativar-cmd`, `/cmds-desativados` |
 | ⏰ Automático | `/horario-grupo 22:00 08:00` fecha e abre o grupo sozinho; `/niver 25/12` e o bot parabeniza no dia; boas-vindas com a foto de perfil |
 | 👑 Dono | `/grupos` (lista os grupos), `/bc` (aviso para todos os grupos, com intervalo), `/backup` (dados no privado, sem tokens); membros falam com o dono por `/report` |
