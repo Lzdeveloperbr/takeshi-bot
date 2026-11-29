@@ -1,0 +1,117 @@
+/**
+ * Conteúdo da parte +18 (só funciona em grupos onde um admin ligou o
+ * /modo18). Brincadeiras picantes e SUGESTIVAS, sem descrições explícitas:
+ * conteúdo sexual explícito pode fazer o WhatsApp banir o número do bot.
+ *
+ * Edite à vontade, mantendo o tom sugestivo.
+ */
+
+export const VERDADES_18 = [
+  "Qual foi o lugar mais inusitado em que você já deu um beijo?",
+  "Quem do grupo você chamaria para um date?",
+  "Qual foi o seu crush mais inesperado?",
+  "Já mandou mensagem para o ex de madrugada? Conta como foi.",
+  "Qual a sua maior fantasia romântica?",
+  "Já ficou com alguém só para causar ciúmes em outra pessoa?",
+  "Qual foi o encontro mais desastroso que você já teve?",
+  "Qual parte do corpo você mais repara em alguém?",
+  "Já deu em cima de alguém comprometido sem saber?",
+  "Qual a cantada mais ousada que você já ouviu (ou usou)?",
+  "Já se apaixonou por alguém deste grupo?",
+  "Qual foi o beijo mais marcante da sua vida?",
+  "Você prefere iniciar a paquera ou ser paquerado(a)?",
+  "Qual foi a mensagem mais ousada que você já mandou?",
+  "Já teve um sonho picante com alguém conhecido? (sem nomes!)",
+  "O que te conquista em menos de 5 minutos?",
+  "Qual música não pode faltar num clima romântico?",
+  "Já fingiu que não viu a mensagem de alguém que estava te paquerando?",
+  "Já ficou com mais de uma pessoa na mesma festa?",
+  "Qual o seu tipo ideal? Descreva sem dizer nomes.",
+];
+
+export const DESAFIOS_18 = [
+  "Mande um áudio dizendo a cantada mais ousada que você conhece.",
+  "Elogie de forma bem charmosa a última pessoa que mandou mensagem.",
+  "Mande o emoji que melhor descreve o seu beijo.",
+  "Escreva uma declaração apaixonada para alguém do grupo (pode ser de brincadeira).",
+  "Mande um áudio com a sua voz mais sedutora dizendo 'bom dia'.",
+  "Conte, em 3 emojis, como foi o seu último encontro.",
+  "Dê uma nota de 0 a 10 para o charme de quem está acima de você no chat.",
+  "Mande a sua melhor indireta para o seu crush (sem marcar ninguém).",
+  "Mande uma foto do seu melhor olhar de 'tô na pista'.",
+  "Escreva um poema romântico de 4 linhas para alguém do grupo.",
+  "Imite em áudio uma cena de novela romântica.",
+  "Mande a última figurinha 'safadinha' que você salvou (nada explícito!).",
+  "Faça a pergunta mais ousada que você tem coragem para o grupo.",
+  "Mude seu recado/status para 'solteiro(a) e disponível' por 1 hora.",
+  "Conte qual foi o pior xaveco que você já levou.",
+  "Mande um áudio cantando uma música romântica.",
+  "Diga qual famoso(a) você pegaria e por quê.",
+  "Mande seu emoji favorito para flertar.",
+  "Elogie três pessoas do grupo com cantadas diferentes.",
+  "Confesse em uma frase seu maior ponto fraco no flerte.",
+];
+
+export const EU_NUNCA_18 = [
+  "Eu nunca beijei alguém que acabei de conhecer.",
+  "Eu nunca mandei mensagem para o(a) ex depois de beber.",
+  "Eu nunca fiquei com alguém do trabalho ou da escola.",
+  "Eu nunca dei um perdido em alguém num encontro.",
+  "Eu nunca fiquei com o(a) ex de um amigo(a).",
+  "Eu nunca menti a idade para conseguir um date.",
+  "Eu nunca stalkeei o(a) ex do meu crush.",
+  "Eu nunca fiquei com alguém em um casamento.",
+  "Eu nunca usei aplicativo de relacionamento.",
+  "Eu nunca dei match com alguém que eu conhecia.",
+  "Eu nunca beijei duas pessoas na mesma noite.",
+  "Eu nunca mandei um nude... de propósito. 😅",
+  "Eu nunca fiquei com alguém mais velho(a) que meus pais imaginam.",
+  "Eu nunca tive um crush em professor(a).",
+  "Eu nunca fiz ciúmes de propósito.",
+  "Eu nunca acordei sem lembrar com quem fiquei na festa.",
+  "Eu nunca fui pego(a) no flagra namorando.",
+  "Eu nunca dei em cima de alguém pelo direct do Instagram.",
+  "Eu nunca voltei com um(a) ex.",
+  "Eu nunca fiquei com alguém só por causa do perfume.",
+];
+
+export const CANTADAS_18 = [
+  "Você não é café, mas me tira o sono a noite inteira.",
+  "Se beleza desse multa, você já tinha perdido a carteira.",
+  "Sou sommelier de sorrisos, e o seu é safra rara.",
+  "Não sou Netflix, mas posso te prender a noite toda.",
+  "Você é o tipo de problema que eu adoraria resolver de perto.",
+  "Esse seu olhar devia vir com aviso de perigo.",
+  "Se eu fosse você, eu me chamava para sair.",
+  "Você não é Wi-Fi, mas eu sinto uma conexão forte daqui.",
+  "Tô sem GPS, me guia até o seu coração?",
+  "Calor hoje, né? Ou é você que chegou?",
+  "Me chama de ar-condicionado e deixa eu te refrescar.",
+  "Você malha? Porque tá pesado não pensar em você.",
+  "Será que você tem horário livre na sua agenda... pra sempre?",
+  "Se eu te chamar de amor, você atende?",
+  "Não sei dançar, mas por você eu aprendo a dança do acasalamento.",
+  "Nem a gravidade me puxa tanto quanto você.",
+  "Você é tipo pimenta: pequeno(a), mas deixa tudo mais quente.",
+  "Me dá seu número? Prometo só usar para coisas boas... e algumas não tão boas.",
+  "Você é o motivo dos meus pensamentos impuros nas segundas-feiras.",
+  "Seu nome é sorte? Porque hoje eu tô querendo te tirar.",
+];
+
+export const PIADAS_18 = [
+  "Qual a diferença entre o namoro e o casamento? No namoro você pede pizza com borda recheada; no casamento você divide a mesma sem borda.",
+  "Por que o casal levou a escada para o encontro? Porque o relacionamento estava subindo de nível.",
+  "Meu crush disse que eu era o pacote completo... de figurinhas repetidas.",
+  "Tinder é igual academia: todo mundo promete que vai, ninguém aparece.",
+  "Dizem que o amor é cego. Por isso eu sempre levo o óculos no encontro.",
+  "Fui num date e falei que gostava de coisas antigas. Ela me apresentou a mãe dela.",
+  "O ex é igual cupom vencido: você até guarda, mas não serve pra nada.",
+  "Meu relacionamento é tipo Wi-Fi público: cai toda hora e ninguém confia.",
+  "Perguntei se ela queria ver minha coleção de selos. Ela disse que preferia o Pix.",
+  "Casei por amor. Hoje vivo de amor, porque o dinheiro acabou.",
+  "Namorar é dividir tudo: até a culpa quando a pizza acaba.",
+  "Meu date chegou atrasado e disse que estava se arrumando. Eu também, estava arrumando coragem.",
+  "Fiz uma promessa de amor eterno. Durou até o primeiro 'visualizou e não respondeu'.",
+  "Ela disse que queria alguém com carro e casa. Mandei foto do meu Uber e do meu Airbnb.",
+  "Tentei ser romântico e preparei um jantar à luz de velas. A luz tinha sido cortada mesmo.",
+];

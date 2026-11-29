@@ -81,6 +81,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}limpar-chat
 ▢ • ${prefix}link-grupo
 ▢ • ${prefix}list-auto-responder
+▢ • ${prefix}modo18 (1/0)
 ▢ • ${prefix}mute
 ▢ • ${prefix}only-admin (1/0)
 ▢ • ${prefix}palavras
@@ -241,6 +242,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}jantar
 ▢ • ${prefix}lutar
 ▢ • ${prefix}matar
+▢ • ${prefix}menu18 (+18, se o admin ligar)
 ▢ • ${prefix}pergunta
 ▢ • ${prefix}piada
 ▢ • ${prefix}pokemon
