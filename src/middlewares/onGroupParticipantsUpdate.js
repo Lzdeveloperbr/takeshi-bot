@@ -6,6 +6,7 @@
  */
 import { exitMessage, welcomeMessage, welcomeWithPhoto } from "../messages.js";
 import {
+  getBlacklist,
   getPrefix,
   isActiveExitGroup,
   isActiveGroup,
@@ -64,6 +65,21 @@ export async function onGroupParticipantsUpdate({
     }
 
     const userLid = extractUserLid(data);
+
+    // Lista negra: remove quem estiver nela assim que entrar (sem boas-vindas).
+    if (action === "add" && getBlacklist(remoteJid).includes(userLid)) {
+      try {
+        await socket.groupParticipantsUpdate(remoteJid, [userLid], "remove");
+        await socket.sendMessage(remoteJid, {
+          text: `⛔ @${onlyNumbers(userLid)} está na lista negra deste grupo e foi removido.`,
+          mentions: [userLid],
+        });
+      } catch (error) {
+        errorLog(`Lista negra: não consegui remover ${userLid} (sou admin?): ${error.message}`);
+      }
+
+      return;
+    }
 
     if (isActiveWelcomeGroup(remoteJid) && action === "add") {
       const hasMemberMention = welcomeMessage.includes("@member");
