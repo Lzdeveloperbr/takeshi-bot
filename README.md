@@ -33,7 +33,7 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 👑 Dono | `/grupos` (lista os grupos), `/bc` (aviso para todos os grupos, com intervalo), `/backup` (dados no privado, sem tokens); membros falam com o dono por `/report` |
 | 🆓 Sem token | Downloads (yt-dlp), IA de texto/imagem (Pollinations) e voz (Google) funcionam sem token da Spider X |
 | ⚡ Estabilidade | Anti-flood, cache de grupos, reconexão com espera progressiva, banco JSON à prova de corrompimento, limpeza automática de temporários, "Você quis dizer...?" |
-| 🖥️ 24h | `bash scripts/setup-vps.sh` instala tudo numa VPS e cria o serviço `scarlett-bot` |
+| 🖥️ 24h | Numa VPS (ex.: Oracle Cloud Always Free), um comando instala, conecta e deixa ligado: `bash <(curl -fsSL https://raw.githubusercontent.com/Lzdeveloperbr/takeshi-bot/main/scripts/install-vps.sh)` |
 
 O bot **não** faz consultas de dados pessoais (CPF, nome, telefone de pessoas).
 

@@ -240,6 +240,8 @@ Project-level scripts:
 
 - `npm start`
 - `npm run start:24h` → `scripts/start-24h.sh`, restarts the bot when it exits (hosts without systemd)
+- `scripts/install-vps.sh` → one-command VPS install (clone/update keeping config.js and
+  database/, asks bot name and OWNER_LID, pairs, then runs setup-vps.sh)
 - `bash scripts/setup-vps.sh` → installs Node 22, ffmpeg and yt-dlp on Ubuntu/Debian and
   creates the `scarlett-bot` systemd service (only enabled after the first pairing)
 - `npm test`
