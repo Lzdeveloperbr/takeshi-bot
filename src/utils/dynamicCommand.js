@@ -30,6 +30,7 @@ import {
   isActiveGroup,
   isActiveOnlyAdmins,
 } from "./database.js";
+import { handleAutoDownload } from "./autoDownload.js";
 import { checkCommandCooldown } from "./cooldown.js";
 import { findCommandImport, suggestCommand } from "./index.js";
 import { errorLog } from "./logger.js";
@@ -117,6 +118,14 @@ export async function dynamicCommand(paramsHandler, startProcess) {
       !verifyPrefix(prefix, remoteJid) ||
       !hasTypeAndCommand({ type, command })
     ) {
+      // Download automático de links (só para mensagens que não são comando).
+      if (
+        !verifyPrefix(prefix, remoteJid) &&
+        (await handleAutoDownload(paramsHandler))
+      ) {
+        return;
+      }
+
       if (isActiveAutoResponderGroup(remoteJid)) {
         const response = getAutoResponderResponse(fullMessage);
 
