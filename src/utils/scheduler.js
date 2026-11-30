@@ -9,7 +9,7 @@
 import {
   getBirthdays,
   getDailyMessages,
-  saveGroupDailyMessages,
+  markDailyMessageRun,
   getGroupSchedules,
   isActiveGroup,
   markBirthdaysCongratulated,
@@ -142,16 +142,15 @@ export async function runDailyMessages(socket, now, nowMs = Date.now()) {
   for (const [groupId, list] of Object.entries(getDailyMessages())) {
     if (!isActiveGroup(groupId)) continue;
 
-    let changed = false;
-
     for (const item of list) {
       const target = toMinutes(item.time);
       const ranRecently = Number(item.lastRun) > nowMs - 60 * 60 * 1000;
 
       if (target === null || ranRecently || !isDue(target, now.minutes)) continue;
 
-      item.lastRun = nowMs;
-      changed = true;
+      // Marca ANTES de enviar e relendo a lista atual: um admin pode ter
+      // mudado a lista enquanto o envio acontecia.
+      if (!markDailyMessageRun(groupId, item.time, item.text, nowMs)) continue;
 
       try {
         await socket.sendMessage(groupId, { text: item.text });
@@ -159,8 +158,6 @@ export async function runDailyMessages(socket, now, nowMs = Date.now()) {
         errorLog(`Mensagem diária falhou em ${groupId}: ${error.message}`);
       }
     }
-
-    if (changed) saveGroupDailyMessages(groupId, list);
   }
 }
 

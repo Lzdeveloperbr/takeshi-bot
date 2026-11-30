@@ -1,6 +1,6 @@
 import { PREFIX } from "../../config.js";
 import { InvalidParameterError, WarningError } from "../../errors/index.js";
-import { addCoins, formatCoins } from "../../utils/economy.js";
+import { addCoins, formatCoins, getBalance } from "../../utils/economy.js";
 import { onlyNumbers } from "../../utils/index.js";
 import { resolveTarget } from "../../utils/mentions.js";
 
@@ -24,10 +24,15 @@ export default {
       throw new InvalidParameterError(`Use: ${PREFIX}dar-moedas @pessoa 500`);
     }
 
+    const before = getBalance(remoteJid, target);
     const balance = addCoins(remoteJid, target, amount);
+    const changed = Math.abs(balance - before);
+
+    // Tirar só mexe na carteira (o saldo não fica negativo; o banco não muda).
+    const note = amount < 0 && changed < Math.abs(amount) ? "\n_(A carteira não tinha tudo isso; o banco não foi mexido.)_" : "";
 
     await sendText(
-      `👑 ${amount > 0 ? "Deu" : "Tirou"} *${formatCoins(Math.abs(amount))}* ${amount > 0 ? "para" : "de"} @${onlyNumbers(target)}.\n👛 Saldo agora: ${formatCoins(balance)}`,
+      `👑 ${amount > 0 ? "Deu" : "Tirou"} *${formatCoins(changed)}* ${amount > 0 ? "para" : "de"} @${onlyNumbers(target)}.\n👛 Carteira agora: ${formatCoins(balance)}${note}`,
       [target],
     );
   },

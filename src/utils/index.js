@@ -611,7 +611,12 @@ export function hasDirectMedia(webMessage, context) {
 
 export const GROUP_PARTICIPANT_ADD = 27;
 export const GROUP_PARTICIPANT_LEAVE = 32;
-export const isAddOrLeave = [GROUP_PARTICIPANT_ADD, GROUP_PARTICIPANT_LEAVE];
+
+// Outras formas de entrar no grupo (também contam como "add"):
+// 31 = pelo link de convite, 140 = aceitou convite, 141 = via comunidade.
+export const GROUP_PARTICIPANT_JOIN_TYPES = [GROUP_PARTICIPANT_ADD, 31, 140, 141];
+
+export const isAddOrLeave = [...GROUP_PARTICIPANT_JOIN_TYPES, GROUP_PARTICIPANT_LEAVE];
 
 export const CODE_FENCE_LANGUAGES =
   "javascript|js|jsx|typescript|ts|tsx|bash|sh|shell|zsh|json|jsonc|yaml|yml|toml|xml|html|css|scss|go|golang|python|py|ruby|rb|php|java|kotlin|kt|rust|rs|c|cpp|csharp|cs|swift|dart|sql|graphql|md|markdown|diff|dockerfile|docker|powershell|ps1|cmd|bat|ini|env|text|txt|plaintext|vue|svelte|lua|r|perl|scala|nginx|makefile|proto|protobuf|nodejs|node";

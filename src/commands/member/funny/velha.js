@@ -2,11 +2,27 @@ import { PREFIX } from "../../../config.js";
 import { InvalidParameterError, WarningError } from "../../../errors/index.js";
 import { getPrefix } from "../../../utils/database.js";
 import { addCoins, formatCoins } from "../../../utils/economy.js";
-import { endGame, getGame, startGame } from "../../../utils/games.js";
+import { endGame, getGame, startGame, touchGame } from "../../../utils/games.js";
 import { onlyNumbers } from "../../../utils/index.js";
 import { resolveTarget } from "../../../utils/mentions.js";
 
 const REWARD = 50;
+// Máximo de vitórias pagas por pessoa por dia (evita dois amigos "fabricarem" moedas).
+export const MAX_PAID_WINS_PER_DAY = 5;
+const paidWins = new Map();
+
+/** Registra uma vitória e diz se ela ainda paga moedas hoje. */
+export function registerPaidWin(chatId, playerId, date = new Date().toISOString().slice(0, 10)) {
+  const key = `${chatId}:${playerId}:${date}`;
+  const count = (paidWins.get(key) || 0) + 1;
+  paidWins.set(key, count);
+
+  if (paidWins.size > 5_000) {
+    for (const k of paidWins.keys()) if (!k.endsWith(date)) paidWins.delete(k);
+  }
+
+  return count <= MAX_PAID_WINS_PER_DAY;
+}
 const NUMBERS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
 const MARKS = ["❌", "⭕"];
 const LINES = [
@@ -39,7 +55,8 @@ export default {
    */
   handle: async ({ commandName, fullArgs, remoteJid, userLid, isReply, replyLid, webMessage, sendText }) => {
     const prefix = getPrefix(remoteJid);
-    const game = getGame(remoteJid, "velha");
+    // Lê sem renovar o prazo: só uma jogada válida mantém o jogo vivo.
+    const game = getGame(remoteJid, "velha", Date.now(), { touch: false });
     const input = (fullArgs || "").trim().toLowerCase();
     const tag = (id) => `@${onlyNumbers(id)}`;
 
@@ -96,6 +113,7 @@ export default {
       throw new WarningError("Essa casa já está ocupada! Escolha outra.");
     }
 
+    touchGame(game);
     game.board[move] = game.turn;
     const result = checkResult(game.board);
 
@@ -115,8 +133,14 @@ export default {
     }
 
     const winner = game.players[result];
-    addCoins(remoteJid, winner, REWARD);
+    const paid = registerPaidWin(remoteJid, winner);
+    if (paid) addCoins(remoteJid, winner, REWARD);
 
-    await sendText(`${renderBoard(game.board)}\n\n🏆 ${tag(winner)} venceu! +${formatCoins(REWARD)}`, game.players);
+    await sendText(
+      `${renderBoard(game.board)}\n\n🏆 ${tag(winner)} venceu!${
+        paid ? ` +${formatCoins(REWARD)}` : `\n_(Limite de ${MAX_PAID_WINS_PER_DAY} vitórias com moedas por dia atingido.)_`
+      }`,
+      game.players,
+    );
   },
 };

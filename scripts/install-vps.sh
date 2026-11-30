@@ -44,8 +44,14 @@ cd "$BOT_DIR"
 
 CONFIG="src/config.js"
 
-read -r -p "Nome do bot [Scarlett Bot]: " BOT_NAME_INPUT || true
-BOT_NAME_INPUT="${BOT_NAME_INPUT:-Scarlett Bot}"
+# Nome atual (numa atualização, mantém o que já estava configurado).
+CURRENT_NAME=$(sed -n 's/^export const BOT_NAME = "\(.*\)";/\1/p' "$CONFIG")
+if [ -z "$CURRENT_NAME" ] || [ "$CURRENT_NAME" = "Takeshi Bot" ]; then
+  CURRENT_NAME="Scarlett Bot"
+fi
+
+read -r -p "Nome do bot [$CURRENT_NAME]: " BOT_NAME_INPUT || true
+BOT_NAME_INPUT="${BOT_NAME_INPUT:-$CURRENT_NAME}"
 # Sem aspas/barras (quebrariam o config.js); escapa "/" e "&" para o sed.
 BOT_NAME_ESCAPED=$(printf '%s' "$BOT_NAME_INPUT" | tr -d '"\\`$' | sed 's/[\/&]/\\&/g')
 sed -i "s/^export const BOT_NAME = .*/export const BOT_NAME = \"$BOT_NAME_ESCAPED\";/" "$CONFIG"

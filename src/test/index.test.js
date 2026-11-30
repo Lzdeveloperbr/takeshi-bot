@@ -405,7 +405,9 @@ describe("Utility Functions", () => {
     });
 
     it("should have isAddOrLeave array with correct values", () => {
-      assert.deepStrictEqual(utils.isAddOrLeave, [27, 32]);
+      // 27 = adicionado, 31 = link de convite, 140 = aceitou convite,
+      // 141 = via comunidade, 32 = saiu.
+      assert.deepStrictEqual(utils.isAddOrLeave, [27, 31, 140, 141, 32]);
     });
   });
 

@@ -18,7 +18,11 @@ export function startGame(chatId, type, data, now = Date.now()) {
   return game;
 }
 
-export function getGame(chatId, type, now = Date.now()) {
+/**
+ * @param {{ touch?: boolean }} [options] touch=false lê sem renovar o prazo
+ * (para olhar o jogo sem impedir que um jogo abandonado expire).
+ */
+export function getGame(chatId, type, now = Date.now(), { touch = true } = {}) {
   const game = games.get(key(chatId, type));
 
   // Expira só depois de GAME_TTL_MS sem ninguém jogar.
@@ -27,9 +31,14 @@ export function getGame(chatId, type, now = Date.now()) {
     return null;
   }
 
-  if (game) game.lastActivityAt = now;
+  if (game && touch) game.lastActivityAt = now;
 
   return game || null;
+}
+
+/** Renova o prazo de um jogo (use numa jogada válida). */
+export function touchGame(game, now = Date.now()) {
+  if (game) game.lastActivityAt = now;
 }
 
 export function endGame(chatId, type) {

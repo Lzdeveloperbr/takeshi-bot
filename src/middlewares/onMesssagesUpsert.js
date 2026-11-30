@@ -6,11 +6,14 @@
  */
 import { DEVELOPER_MODE } from "../config.js";
 import { badMacHandler } from "../utils/badMacHandler.js";
-import { checkIfMemberIsMuted } from "../utils/database.js";
+import {
+  checkIfMemberIsMuted,
+  isActiveAntiLinkGroup,
+  readGroupRestrictions,
+} from "../utils/database.js";
 import { dynamicCommand } from "../utils/dynamicCommand.js";
 import {
-  GROUP_PARTICIPANT_ADD,
-  GROUP_PARTICIPANT_LEAVE,
+  GROUP_PARTICIPANT_JOIN_TYPES,
   isAddOrLeave,
   isAtLeastMinutesInPast,
 } from "../utils/index.js";
@@ -23,6 +26,15 @@ import { hasPaymentMessage } from "../utils/paymentMessage.js";
 import { handleAfkReferences } from "./afkHandler.js";
 import { onGroupParticipantsUpdate } from "./onGroupParticipantsUpdate.js";
 import { countMessage } from "../utils/activity.js";
+
+/** O grupo tem alguma proteção (anti-*) ligada? */
+export function hasActiveModeration(remoteJid) {
+  const restrictions = readGroupRestrictions()[remoteJid] || {};
+  return (
+    isActiveAntiLinkGroup(remoteJid) ||
+    Object.entries(restrictions).some(([key, on]) => on === true && key.startsWith("anti-"))
+  );
+}
 
 export async function onMessagesUpsert({ socket, messages, startProcess }) {
   if (!messages.length) {
@@ -64,12 +76,15 @@ export async function onMessagesUpsert({ socket, messages, startProcess }) {
       // Moderação (anti-pagamento, anti-palavra, anti-flood, anti-mídia...).
       // Se a mensagem foi apagada/punida, o comando dela não é executado.
       // Espera no máximo 5s: se o WhatsApp demorar a responder (ex.: dados do
-      // grupo), o comando não fica travado esperando a moderação.
+      // grupo), o comando não fica travado. Se estourar o tempo num grupo com
+      // proteções ligadas, o comando NÃO roda (a mensagem ainda pode ser punida).
       if (
         webMessage?.message &&
         (await Promise.race([
           messageHandler(socket, webMessage),
-          new Promise((resolve) => setTimeout(() => resolve(false), 5_000).unref?.()),
+          new Promise((resolve) =>
+            setTimeout(() => resolve(hasActiveModeration(remoteJid)), 5_000).unref?.(),
+          ),
         ]))
       ) {
         continue;
@@ -80,28 +95,28 @@ export async function onMessagesUpsert({ socket, messages, startProcess }) {
       }
 
       if (isGroup && isAddOrLeave.includes(webMessage.messageStubType)) {
-        let action = "";
-        if (webMessage.messageStubType === GROUP_PARTICIPANT_ADD) {
-          action = "add";
-        } else if (webMessage.messageStubType === GROUP_PARTICIPANT_LEAVE) {
-          action = "remove";
+        const action = GROUP_PARTICIPANT_JOIN_TYPES.includes(webMessage.messageStubType)
+          ? "add"
+          : "remove";
+
+        // Pode vir mais de uma pessoa no mesmo aviso (ex.: admin adicionou várias).
+        for (const data of webMessage.messageStubParameters || []) {
+          await customMiddleware({
+            socket,
+            webMessage,
+            type: "participant",
+            action,
+            data,
+            commonFunctions: null,
+          });
+
+          await onGroupParticipantsUpdate({
+            data,
+            remoteJid: webMessage.key.remoteJid,
+            socket,
+            action,
+          });
         }
-
-        await customMiddleware({
-          socket,
-          webMessage,
-          type: "participant",
-          action,
-          data: webMessage.messageStubParameters[0],
-          commonFunctions: null,
-        });
-
-        await onGroupParticipantsUpdate({
-          data: webMessage.messageStubParameters[0],
-          remoteJid: webMessage.key.remoteJid,
-          socket,
-          action,
-        });
 
         continue;
       }
