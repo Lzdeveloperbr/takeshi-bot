@@ -16,6 +16,12 @@ fs.writeFileSync(
   `#!/usr/bin/env node
 const fs = require("node:fs");
 const args = process.argv.slice(2);
+if (args.includes("--skip-download")) {
+  const target = args.at(-1);
+  // Simula um encurtador que leva a um site adulto.
+  console.log(target.includes("bit.ly") ? "https://www.xvideos.com/video1\\nXVideos" : target + "\\ngeneric");
+  process.exit(0);
+}
 const template = args[args.indexOf("-o") + 1];
 const file = template.replace("%(ext)s", args.includes("-x") ? "mp3" : "mp4");
 fs.writeFileSync(file, "fake");
@@ -74,6 +80,16 @@ describe("/baixar e /baixar-audio", () => {
     const p = props({ replyText: "olha isso https://soundcloud.com/a/b" });
     await baixarAudio.handle(p);
     assert.match(p.calls.audios[0], /\.mp3$/);
+  });
+
+  it("recusa encurtador que leva a site adulto", async () => {
+    await assert.rejects(baixar.handle(props({ fullArgs: "https://bit.ly/abc" })), /não é suportado/);
+  });
+
+  it("aceita link de site desconhecido que não é adulto", async () => {
+    const p = props({ fullArgs: "https://www.site-de-videos.com/v/1" });
+    await baixar.handle(p);
+    assert.strictEqual(p.calls.videos.length, 1);
   });
 
   it("recusa sites adultos", async () => {

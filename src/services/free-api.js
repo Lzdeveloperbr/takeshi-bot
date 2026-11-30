@@ -107,6 +107,48 @@ export function isBlockedUrl(url) {
   }
 }
 
+// Sites conhecidos: não precisam da checagem extra de redirecionamento.
+const TRUSTED_HOSTS = [
+  "youtube.com", "youtu.be", "tiktok.com", "instagram.com", "x.com", "twitter.com",
+  "facebook.com", "fb.watch", "kwai.com", "kw.ai", "threads.net", "threads.com",
+  "reddit.com", "redd.it", "pinterest.com", "pin.it", "soundcloud.com", "vimeo.com",
+  "twitch.tv", "dailymotion.com",
+];
+
+function isTrustedHost(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return TRUSTED_HOSTS.some((trusted) => host === trusted || host.endsWith(`.${trusted}`));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Links de sites desconhecidos (ex.: encurtadores) podem redirecionar para
+ * um site bloqueado. Pergunta ao yt-dlp o destino final, sem baixar nada.
+ */
+async function assertFinalDestinationAllowed(url) {
+  if (isTrustedHost(url)) return;
+
+  const stdout = await runYtDlp([
+    "--skip-download",
+    "--print",
+    "%(webpage_url)s",
+    "--print",
+    "%(extractor)s",
+    "--",
+    url,
+  ]);
+
+  const [finalUrl = "", extractor = ""] = stdout.trim().split("\n");
+  const extractorName = extractor.toLowerCase();
+
+  if (isBlockedUrl(finalUrl) || BLOCKED_DOMAINS.some((word) => extractorName.includes(word))) {
+    throw new FreeApiError("Esse site não é suportado pelo bot.");
+  }
+}
+
 export function assertSafeTarget(target) {
   const value = String(target || "").trim();
 
@@ -134,6 +176,10 @@ export function assertSafeTarget(target) {
 
 export async function ytDlpDownload(target, { audio = false } = {}) {
   const safeTarget = assertSafeTarget(target);
+
+  if (!safeTarget.startsWith("ytsearch")) {
+    await assertFinalDestinationAllowed(safeTarget);
+  }
   const outputTemplate = path.resolve(TEMP_DIR, `${getRandomName()}.%(ext)s`);
 
   const formatArgs = audio

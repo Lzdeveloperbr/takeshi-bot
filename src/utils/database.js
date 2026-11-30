@@ -935,3 +935,19 @@ export function saveGroupDailyMessages(groupId, list) {
 
   writeJSON(DAILY_MESSAGES_FILE, daily, {});
 }
+
+/**
+ * Marca uma mensagem diária como enviada relendo a lista ATUAL (para não
+ * desfazer o que um admin acabou de adicionar/remover).
+ */
+export function markDailyMessageRun(groupId, time, text, timestamp) {
+  const daily = readJSON(DAILY_MESSAGES_FILE, {});
+  const item = (daily[groupId] || []).find((entry) => entry.time === time && entry.text === text);
+
+  if (!item) return false;
+
+  item.lastRun = timestamp;
+  writeJSON(DAILY_MESSAGES_FILE, daily, {});
+
+  return true;
+}

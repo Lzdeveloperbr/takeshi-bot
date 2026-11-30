@@ -66,8 +66,10 @@ export function applyEffect(inputPath, effect) {
       "ffmpeg",
       [
         "-y", "-hide_banner", "-loglevel", "error",
-        "-i", inputPath,
+        // "-t" ANTES do "-i": limita o que é LIDO (não só o resultado), para um
+        // vídeo longo não ocupar toda a memória em efeitos como o reverso.
         "-t", String(MAX_INPUT_SECONDS),
+        "-i", inputPath,
         "-vn",
         "-af", effect.filter,
         "-c:a", "libmp3lame", "-q:a", "4",
