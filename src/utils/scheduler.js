@@ -2,11 +2,14 @@
  * Tarefas automáticas que rodam a cada 30 segundos:
  * - fechar/abrir grupos no horário definido (/horario-grupo)
  * - parabenizar aniversariantes do dia (/niver), a partir das 9h
+ * - enviar as mensagens diárias (/mensagem-diaria)
  *
  * Horário de Brasília por padrão (mude com a variável BOT_TIMEZONE).
  */
 import {
   getBirthdays,
+  getDailyMessages,
+  saveGroupDailyMessages,
   getGroupSchedules,
   isActiveGroup,
   markBirthdaysCongratulated,
@@ -135,6 +138,53 @@ export async function runBirthdays(socket, now) {
   }
 }
 
+export async function runDailyMessages(socket, now, nowMs = Date.now()) {
+  for (const [groupId, list] of Object.entries(getDailyMessages())) {
+    if (!isActiveGroup(groupId)) continue;
+
+    let changed = false;
+
+    for (const item of list) {
+      const target = toMinutes(item.time);
+      const ranRecently = Number(item.lastRun) > nowMs - 60 * 60 * 1000;
+
+      if (target === null || ranRecently || !isDue(target, now.minutes)) continue;
+
+      item.lastRun = nowMs;
+      changed = true;
+
+      try {
+        await socket.sendMessage(groupId, { text: item.text });
+      } catch (error) {
+        errorLog(`Mensagem diária falhou em ${groupId}: ${error.message}`);
+      }
+    }
+
+    if (changed) saveGroupDailyMessages(groupId, list);
+  }
+}
+
+/**
+ * Envia pela conexão ATUAL (a antiga pode ter caído numa reconexão).
+ * Se o bot estiver desconectado, tenta de novo a cada 30s (até 10 vezes).
+ */
+export async function sendWithCurrentSocket(jid, content, attempt = 1, getSocket = getCurrentSocket) {
+  try {
+    const socket = getSocket();
+    if (!socket?.user) throw new Error("desconectado");
+    await socket.sendMessage(jid, content);
+    return true;
+  } catch (error) {
+    if (attempt >= 10) {
+      errorLog(`Mensagem perdida para ${jid}: ${error.message}`);
+      return false;
+    }
+
+    setTimeout(() => sendWithCurrentSocket(jid, content, attempt + 1, getSocket), 30_000).unref?.();
+    return false;
+  }
+}
+
 async function tick() {
   if (!currentSocket?.user) return;
 
@@ -143,6 +193,7 @@ async function tick() {
   try {
     await runGroupSchedules(currentSocket, now);
     await runBirthdays(currentSocket, now);
+    await runDailyMessages(currentSocket, now);
   } catch (error) {
     errorLog(`Erro nas tarefas automáticas: ${error.message}`);
   }
