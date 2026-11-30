@@ -319,6 +319,80 @@ export function menuMessage(groupJid) {
 ╰━━─「❇」─━━`;
 }
 
+// ------------------------------------------------------------------
+// Menu por categorias: /menu mostra o índice, /menu jogos mostra só a
+// seção, /menu completo mostra tudo. As seções vêm do próprio texto de
+// menuMessage(), então basta editar o menu acima.
+// ------------------------------------------------------------------
+
+const CATEGORY_EMOJIS = {
+  dono: "👑", admins: "🛡️", principal: "⭐", utilidades: "🧰", consultas: "🔎",
+  efeitosdeaudio: "🎛️", texto: "🔤", downloads: "⬇️", brincadeiras: "😂",
+  economia: "💰", jogos: "🎮", ia: "🤖", canvas: "🎨",
+};
+
+const normalizeName = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+
+/** Seções do menu: [{ key, title, text, count }] (sem o cabeçalho BEM VINDO). */
+export function menuSections(groupJid) {
+  const full = menuMessage(groupJid);
+  const blocks = full.match(/╭━━⪩ [^\n]+ ⪨━━[\s\S]*?╰━━─「[^」]*」─━━/g) || [];
+
+  return blocks
+    .map((text) => {
+      const title = text.match(/⪩ (.+?) ⪨/)[1];
+      return {
+        key: normalizeName(title),
+        title,
+        text,
+        count: (text.match(/^▢ • /gm) || []).length,
+      };
+    })
+    .filter((section) => section.count > 0 && section.key !== "bemvindo");
+}
+
+/** Acha a seção pelo nome (aceita só o começo: "efeitos", "admin"...). */
+export function findMenuSection(groupJid, name) {
+  const wanted = normalizeName(name);
+  if (!wanted) return null;
+
+  const sections = menuSections(groupJid);
+  return (
+    sections.find((section) => section.key === wanted) ||
+    sections.find((section) => section.key.startsWith(wanted) || wanted.startsWith(section.key)) ||
+    null
+  );
+}
+
+export function menuIndex(groupJid) {
+  const prefix = getPrefix(groupJid);
+  const header = menuMessage(groupJid).split("╰━━─「🪐」─━━")[0] + "╰━━─「🪐」─━━";
+  const sections = menuSections(groupJid);
+  const total = sections.reduce((sum, section) => sum + section.count, 0);
+
+  const lines = sections.map((section) => {
+    const word = section.title.split(" ")[0].toLowerCase();
+    const emoji = CATEGORY_EMOJIS[section.key] || "▢";
+    return `${emoji} ${prefix}menu ${word} — ${section.title.toLowerCase()} (${section.count})`;
+  });
+
+  return `${header}
+
+╭━━⪩ CATEGORIAS (${total} comandos) ⪨━━
+▢
+${lines.map((line) => `▢ ${line}`).join("\n")}
+▢
+▢ 📜 ${prefix}menu completo — tudo de uma vez
+▢ ⚡ ${prefix}painel — usar com botões
+▢
+╰━━─「📚」─━━`;
+}
+
 /**
  * Painel de botões do menu.
  *
