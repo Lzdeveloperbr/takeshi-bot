@@ -92,6 +92,21 @@ function toResult(info, filePath) {
  * Só aceita links http(s) ou pesquisas "ytsearchN:". Qualquer outra coisa
  * (ex.: texto começando com "-") poderia ser lido como opção do yt-dlp.
  */
+// Sites adultos não são baixados (risco de banimento e de menores nos grupos).
+const BLOCKED_DOMAINS = [
+  "xvideos", "xnxx", "pornhub", "xhamster", "redtube", "youporn", "spankbang",
+  "onlyfans", "eporner", "tnaflix", "motherless", "porn", "hentai", "xxx",
+];
+
+export function isBlockedUrl(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return BLOCKED_DOMAINS.some((word) => host.includes(word));
+  } catch {
+    return false;
+  }
+}
+
 export function assertSafeTarget(target) {
   const value = String(target || "").trim();
 
@@ -108,6 +123,10 @@ export function assertSafeTarget(target) {
 
   if (!["http:", "https:"].includes(url.protocol)) {
     throw new FreeApiError("Envie um link válido começando com https://");
+  }
+
+  if (isBlockedUrl(url.href)) {
+    throw new FreeApiError("Esse site não é suportado pelo bot.");
   }
 
   return url.href;

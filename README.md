@@ -2,7 +2,7 @@
 
 ![Takeshi Bot](./assets/images/takeshi-bot.png)
 
-[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.28.0-blue)](https://github.com/guiireal/takeshi-bot)
+[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.29.0-blue)](https://github.com/guiireal/takeshi-bot)
 [![Tests](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml/badge.svg)](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml)
 
 > Base para bots de WhatsApp multifuncional com diversos comandos prontos.
@@ -32,6 +32,7 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 🚫 Controle | Admins desativam comandos de membro por grupo: `/desativar-cmd`, `/ativar-cmd`, `/cmds-desativados` |
 | ⏰ Automático | `/horario-grupo 22:00 08:00` fecha e abre o grupo sozinho; `/niver 25/12` e o bot parabeniza no dia; boas-vindas com a foto de perfil |
 | 👑 Dono | `/grupos` (lista os grupos), `/bc` (aviso para todos os grupos, com intervalo), `/backup` (dados no privado, sem tokens); membros falam com o dono por `/report` |
+| ⬇️ Downloads | `/baixar link` e `/baixar-audio link` para quase qualquer site (Kwai, Threads, Reddit, Pinterest, Vimeo...); admins ligam `/auto-download 1` e links de TikTok/Instagram/X/Kwai/Shorts viram vídeo sozinhos. Sites adultos são bloqueados |
 | 🆓 Sem token | Downloads (yt-dlp), IA de texto/imagem (Pollinations) e voz (Google) funcionam sem token da Spider X |
 | ⚡ Estabilidade | Anti-flood, cache de grupos, reconexão com espera progressiva, banco JSON à prova de corrompimento, limpeza automática de temporários, "Você quis dizer...?" |
 | 🖥️ 24h | Numa VPS (ex.: Oracle Cloud Always Free), um comando instala, conecta e deixa ligado: `bash <(curl -fsSL https://raw.githubusercontent.com/Lzdeveloperbr/takeshi-bot/main/scripts/install-vps.sh)` |

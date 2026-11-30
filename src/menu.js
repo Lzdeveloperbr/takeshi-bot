@@ -65,6 +65,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}anti-video (1/0)
 ▢ • ${prefix}auto-responder (1/0)
 ▢ • ${prefix}ativar-cmd
+▢ • ${prefix}auto-download (1/0)
 ▢ • ${prefix}auto-sticker (1/0)
 ▢ • ${prefix}ban
 ▢ • ${prefix}blacklist
@@ -213,6 +214,8 @@ export function menuMessage(groupJid) {
 
 ╭━━⪩ DOWNLOADS ⪨━━
 ▢
+▢ • ${prefix}baixar (qualquer site)
+▢ • ${prefix}baixar-audio (qualquer site)
 ▢ • ${prefix}facebook
 ▢ • ${prefix}instagram
 ▢ • ${prefix}play-audio
@@ -325,6 +328,7 @@ const MENU_SECTIONS = [
   {
     title: "⬇️ Downloads",
     rows: [
+      { title: "Baixar de qualquer site", info: "baixar" },
       { title: "Música do YouTube", info: "play-audio" },
       { title: "Vídeo do YouTube", info: "play-video" },
       { title: "TikTok", info: "tik-tok" },
