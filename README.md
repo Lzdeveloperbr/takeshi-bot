@@ -2,7 +2,7 @@
 
 ![Takeshi Bot](./assets/images/takeshi-bot.png)
 
-[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.29.0-blue)](https://github.com/guiireal/takeshi-bot)
+[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.30.0-blue)](https://github.com/guiireal/takeshi-bot)
 [![Tests](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml/badge.svg)](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml)
 
 > Base para bots de WhatsApp multifuncional com diversos comandos prontos.
@@ -30,7 +30,7 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 🧪 Utilidades extras | `/kcal`, `/cor`, `/nasa`, `/base64`; admins: `/blacklist` (remove quem voltar) |
 | 🔞 Parte +18 | Desligada por padrão; admins de grupos só de adultos ligam com `/modo18 1`. Brincadeiras picantes **em texto, sem conteúdo explícito**: `/vd18`, `/eununca18`, `/cantada18`, `/piada18` (`/menu18`) |
 | 🚫 Controle | Admins desativam comandos de membro por grupo: `/desativar-cmd`, `/ativar-cmd`, `/cmds-desativados` |
-| ⏰ Automático | `/horario-grupo 22:00 08:00` fecha e abre o grupo sozinho; `/niver 25/12` e o bot parabeniza no dia; boas-vindas com a foto de perfil |
+| ⏰ Automático | `/horario-grupo 22:00 08:00` fecha e abre o grupo sozinho; `/mensagem-diaria 08:00 Bom dia!` envia todo dia; `/niver 25/12` e o bot parabeniza no dia; boas-vindas com foto e texto por grupo (`/set-boasvindas`, `/set-saida`) |
 | 👑 Dono | `/grupos` (lista os grupos), `/bc` (aviso para todos os grupos, com intervalo), `/backup` (dados no privado, sem tokens); membros falam com o dono por `/report` |
 | ⬇️ Downloads | `/baixar link` e `/baixar-audio link` para quase qualquer site (Kwai, Threads, Reddit, Pinterest, Vimeo...); admins ligam `/auto-download 1` e links de TikTok/Instagram/X/Kwai/Shorts viram vídeo sozinhos. Sites adultos são bloqueados |
 | 🆓 Sem token | Downloads (yt-dlp), IA de texto/imagem (Pollinations) e voz (Google) funcionam sem token da Spider X |

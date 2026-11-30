@@ -31,6 +31,8 @@ const GROUP_SCHEDULE_FILE = "group-schedule";
 const BIRTHDAYS_FILE = "birthdays";
 const RAFFLES_FILE = "raffles";
 const BLACKLIST_FILE = "blacklist";
+const GROUP_MESSAGES_FILE = "group-messages";
+const DAILY_MESSAGES_FILE = "daily-messages";
 const INACTIVE_GROUPS_FILE = "inactive-groups";
 const MUTE_FILE = "muted";
 const ONLY_ADMINS_FILE = "only-admins";
@@ -894,4 +896,42 @@ export function setBlacklisted(groupId, memberId, isBlacklisted) {
   writeJSON(BLACKLIST_FILE, blacklist, {});
 
   return true;
+}
+
+/**
+ * Mensagens de boas-vindas/saída personalizadas do grupo.
+ * @returns {{ welcome?: string, exit?: string }}
+ */
+export function getGroupMessages(groupId) {
+  const messages = readJSON(GROUP_MESSAGES_FILE, {});
+
+  return messages[groupId] || {};
+}
+
+/** @param {"welcome" | "exit"} type  @param {string | null} text null volta ao padrão */
+export function setGroupMessage(groupId, type, text) {
+  const messages = readJSON(GROUP_MESSAGES_FILE, {});
+  messages[groupId] ??= {};
+
+  if (text) messages[groupId][type] = text;
+  else delete messages[groupId][type];
+
+  writeJSON(GROUP_MESSAGES_FILE, messages, {});
+}
+
+/**
+ * Mensagens diárias automáticas.
+ * @returns {Record<string, { time: string, text: string, lastRun?: number }[]>}
+ */
+export function getDailyMessages() {
+  return readJSON(DAILY_MESSAGES_FILE, {});
+}
+
+export function saveGroupDailyMessages(groupId, list) {
+  const daily = readJSON(DAILY_MESSAGES_FILE, {});
+
+  if (list?.length) daily[groupId] = list;
+  else delete daily[groupId];
+
+  writeJSON(DAILY_MESSAGES_FILE, daily, {});
 }

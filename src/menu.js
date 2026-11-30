@@ -81,6 +81,7 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}horario-grupo
 ▢ • ${prefix}limpar-chat
 ▢ • ${prefix}link-grupo
+▢ • ${prefix}mensagem-diaria
 ▢ • ${prefix}list-auto-responder
 ▢ • ${prefix}modo18 (1/0)
 ▢ • ${prefix}mute
@@ -92,10 +93,12 @@ export function menuMessage(groupJid) {
 ▢ • ${prefix}revogar-link
 ▢ • ${prefix}revelar
 ▢ • ${prefix}saldo
+▢ • ${prefix}set-boasvindas
 ▢ • ${prefix}set-desc
 ▢ • ${prefix}set-foto
 ▢ • ${prefix}set-proxy
 ▢ • ${prefix}set-regras
+▢ • ${prefix}set-saida
 ▢ • ${prefix}sortear-rifa
 ▢ • ${prefix}unblacklist
 ▢ • ${prefix}unmute

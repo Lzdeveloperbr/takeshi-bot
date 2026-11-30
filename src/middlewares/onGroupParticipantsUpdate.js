@@ -7,6 +7,7 @@
 import { exitMessage, welcomeMessage, welcomeWithPhoto } from "../messages.js";
 import {
   getBlacklist,
+  getGroupMessages,
   getPrefix,
   isActiveExitGroup,
   isActiveGroup,
@@ -82,14 +83,16 @@ export async function onGroupParticipantsUpdate({
     }
 
     if (isActiveWelcomeGroup(remoteJid) && action === "add") {
-      const hasMemberMention = welcomeMessage.includes("@member");
+      // Texto personalizado do grupo (/set-boasvindas) ou o padrão de messages.js.
+      const welcomeText = getGroupMessages(remoteJid).welcome || welcomeMessage;
+      const hasMemberMention = welcomeText.includes("@member");
 
       const mentions = [];
-      let finalWelcomeMessage = welcomeMessage;
+      let finalWelcomeMessage = welcomeText;
 
       if (hasMemberMention) {
         const userNumber = onlyNumbers(userLid);
-        finalWelcomeMessage = welcomeMessage.replace(
+        finalWelcomeMessage = welcomeText.replaceAll(
           "@member",
           `@${userNumber}`,
         );
@@ -104,14 +107,15 @@ export async function onGroupParticipantsUpdate({
         photoUrl ? { image: { url: photoUrl }, caption: text, mentions } : { text, mentions },
       );
     } else if (isActiveExitGroup(remoteJid) && action === "remove") {
-      const hasMemberMention = exitMessage.includes("@member");
+      const exitText = getGroupMessages(remoteJid).exit || exitMessage;
+      const hasMemberMention = exitText.includes("@member");
 
       const mentions = [];
-      let finalExitMessage = exitMessage;
+      let finalExitMessage = exitText;
 
       if (hasMemberMention) {
         const userNumber = onlyNumbers(userLid);
-        finalExitMessage = exitMessage.replace("@member", `@${userNumber}`);
+        finalExitMessage = exitText.replaceAll("@member", `@${userNumber}`);
         mentions.push(userLid);
       }
 

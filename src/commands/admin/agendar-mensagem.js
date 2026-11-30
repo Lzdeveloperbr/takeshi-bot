@@ -5,6 +5,7 @@
  * @author Dev Gui
  */
 import { PREFIX } from "../../config.js";
+import { sendWithCurrentSocket } from "../../utils/scheduler.js";
 
 export default {
   name: "agendar-mensagem",
@@ -16,7 +17,7 @@ Exemplo: ${PREFIX}agendar-mensagem Reunião amanhã / 10m`,
   /**
    * @param {CommandHandleProps} props
    */
-  handle: async ({ args, sendErrorReply, sendSuccessReply, sendText }) => {
+  handle: async ({ args, remoteJid, sendErrorReply, sendSuccessReply }) => {
     if (args.length !== 2) {
       return await sendErrorReply(
         `Formato incorreto. Use: ${PREFIX}agendar-mensagem mensagem / tempo
@@ -52,8 +53,12 @@ Use:\n• 10s para 10 segundos\n• 5m para 5 minutos\n• 2h para 2 horas`
 
     await sendSuccessReply(`⌚ Mensagem agendada para daqui a ${rawTime}...`);
 
-    setTimeout(async () => {
-      await sendText(`⏰ *Mensagem agendada:*\n\n${message}`);
-    }, timeInMs);
+    // Envia pela conexão atual: se o bot reconectar nesse meio-tempo, a
+    // mensagem não se perde.
+    setTimeout(() => {
+      sendWithCurrentSocket(remoteJid, {
+        text: `⏰ *Mensagem agendada:*\n\n${message}`,
+      });
+    }, timeInMs).unref?.();
   },
 };
