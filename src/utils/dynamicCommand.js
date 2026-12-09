@@ -33,7 +33,7 @@ import {
 import { handleAutoDownload } from "./autoDownload.js";
 import { checkCommandCooldown } from "./cooldown.js";
 import { findCommandImport, suggestCommand } from "./index.js";
-import { errorLog } from "./logger.js";
+import { errorLog, infoLog } from "./logger.js";
 
 /**
  * @param {CommandHandleProps} paramsHandler
@@ -110,6 +110,11 @@ export async function dynamicCommand(paramsHandler, startProcess) {
   const { type, command } = await findCommandImport(commandName);
 
   if (ONLY_GROUP_ID && ONLY_GROUP_ID !== remoteJid) {
+    if (hasTypeAndCommand({ type, command })) {
+      infoLog(
+        `   ↳ não respondido: o config.js tem ONLY_GROUP_ID, então o bot só responde no grupo ${ONLY_GROUP_ID}. Deixe ONLY_GROUP_ID = "" para responder em todos.`
+      );
+    }
     return;
   }
 
@@ -192,6 +197,9 @@ export async function dynamicCommand(paramsHandler, startProcess) {
   }
 
   if (!verifyPrefix(prefix, remoteJid)) {
+    if (hasTypeAndCommand({ type, command })) {
+      infoLog(`   ↳ não respondido: o prefixo aqui é "${getPrefix(remoteJid)}", não "${prefix}".`);
+    }
     return;
   }
 
