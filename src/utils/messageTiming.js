@@ -11,7 +11,9 @@
  * celular; a diferença entre os dois relógios é aprendida com as mensagens
  * que chegam ao vivo ("notify").
  */
-const MAX_REASONABLE_OFFSET_MS = 10 * 60 * 1000;
+// Até 12h de diferença entre o relógio do celular e o do WhatsApp é
+// corrigida (celular com hora manual errada, fuso trocado...).
+const MAX_REASONABLE_OFFSET_MS = 12 * 60 * 60 * 1000;
 const TOLERANCE_MS = 1_000;
 
 let cutoffMs = null;
@@ -51,6 +53,18 @@ export function wasSentBeforeStart(timestamp) {
   if (cutoffMs === null || !sentAt) return false;
 
   return sentAt + (clockOffsetMs ?? 0) < cutoffMs - TOLERANCE_MS;
+}
+
+/**
+ * A mensagem tem mais de N minutos? Usa a diferença de relógio aprendida,
+ * para um celular com a hora errada não fazer TODAS parecerem antigas.
+ */
+export function isStaleMessage(timestamp, minimumMinutes = 5, now = Date.now()) {
+  const sentAt = toMs(timestamp);
+  if (!sentAt) return false;
+
+  const age = now - (clockOffsetMs ?? 0) - sentAt;
+  return age >= minimumMinutes * 60 * 1000;
 }
 
 export function resetMessageTiming() {

@@ -8,6 +8,7 @@ import { DEVELOPER_MODE } from "../config.js";
 import { badMacHandler } from "../utils/badMacHandler.js";
 import {
   checkIfMemberIsMuted,
+  getPrefix,
   isActiveAntiLinkGroup,
   readGroupRestrictions,
 } from "../utils/database.js";
@@ -15,7 +16,6 @@ import { dynamicCommand } from "../utils/dynamicCommand.js";
 import {
   GROUP_PARTICIPANT_JOIN_TYPES,
   isAddOrLeave,
-  isAtLeastMinutesInPast,
 } from "../utils/index.js";
 import { loadCommonFunctions } from "../utils/loadCommonFunctions.js";
 import { errorLog, infoLog } from "../utils/logger.js";
@@ -26,7 +26,12 @@ import { hasPaymentMessage } from "../utils/paymentMessage.js";
 import { handleAfkReferences } from "./afkHandler.js";
 import { onGroupParticipantsUpdate } from "./onGroupParticipantsUpdate.js";
 import { countMessage } from "../utils/activity.js";
-import { learnClockOffset, wasSentBeforeStart } from "../utils/messageTiming.js";
+import {
+  isStaleMessage,
+  learnClockOffset,
+  wasSentBeforeStart,
+} from "../utils/messageTiming.js";
+import { getMessageText } from "../utils/floodTracker.js";
 
 // Fila da moderação das mensagens antigas: UMA de cada vez, em segundo
 // plano. Assim não sai uma rajada de consultas ao WhatsApp ao ligar
@@ -45,6 +50,26 @@ function moderateInBackground(socket, webMessage) {
     .finally(() => {
       backgroundPending--;
     });
+}
+
+/**
+ * Mostra no Termux os comandos recebidos e o que aconteceu com eles
+ * (ajuda a descobrir por que o bot não respondeu).
+ */
+function logCommand(webMessage, remoteJid, outcome) {
+  const text = getMessageText(webMessage).trim();
+  const prefix = getPrefix(remoteJid);
+
+  if (!prefix || !text.startsWith(prefix) || text.length < 2) return;
+
+  const command = text.split(/\s/)[0].slice(0, 30);
+  const where = remoteJid.endsWith("@g.us")
+    ? "no grupo"
+    : webMessage.key?.fromMe
+      ? "de você mesmo (privado)"
+      : "no privado";
+
+  infoLog(`📩 ${command} ${where} → ${outcome}`);
 }
 
 /** O grupo tem alguma proteção (anti-*) ligada? */
@@ -109,7 +134,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       // Mensagens antigas (chegaram com o bot desligado) não viram comando:
       // a moderação roda em paralelo, SEM segurar a fila. Assim, logo depois
       // de ligar, as mensagens novas não esperam atrás das acumuladas.
-      const isStale = isAtLeastMinutesInPast(timestamp);
+      const isStale = isStaleMessage(timestamp);
 
       if (isStale || isBacklog) {
         if (webMessage?.message) {
@@ -117,6 +142,13 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
         }
 
         if (isStale) {
+          const ageMinutes = Math.round((Date.now() / 1000 - Number(timestamp?.toNumber?.() ?? timestamp)) / 60);
+          // (idade pelo relógio do celular; a verificação já desconta a diferença de relógio)
+          logCommand(
+            webMessage,
+            remoteJid,
+            `ignorado: mensagem de ${ageMinutes} min atrás (se você acabou de mandar, confira se a data e a hora do celular estão automáticas)`,
+          );
           continue;
         }
       }
@@ -136,10 +168,11 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
           ),
         ]))
       ) {
+        logCommand(webMessage, remoteJid, "não executado: a moderação do grupo agiu nessa mensagem");
         continue;
       }
 
-      if (isAtLeastMinutesInPast(timestamp)) {
+      if (isStale) {
         continue;
       }
 
@@ -209,6 +242,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       // foram tratados acima; comandos não são executados.
       if (isBacklog) {
         skippedOld++;
+        logCommand(webMessage, remoteJid, "ignorado: enviado antes de o bot ligar");
         continue;
       }
 
@@ -226,6 +260,8 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       });
 
       await handleAfkReferences({ webMessage, commonFunctions });
+
+      logCommand(webMessage, remoteJid, "executando");
 
       await dynamicCommand(commonFunctions, startProcess);
     } catch (error) {
