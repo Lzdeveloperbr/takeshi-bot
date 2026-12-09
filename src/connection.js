@@ -115,6 +115,25 @@ function scheduleReconnect() {
   }, delay);
 }
 
+/**
+ * Carrega os dados de TODOS os grupos numa única consulta, logo ao conectar.
+ * Sem isso, as primeiras mensagens de cada grupo esperam uma consulta cada.
+ */
+export async function warmGroupMetadataCache(socket) {
+  const started = Date.now();
+  const groups = await socket.groupFetchAllParticipating();
+
+  for (const [jid, metadata] of Object.entries(groups || {})) {
+    groupMetadataCache.set(jid, metadata);
+  }
+
+  return { count: Object.keys(groups || {}).length, ms: Date.now() - started };
+}
+
+export function getCachedGroupMetadata(jid) {
+  return groupMetadataCache.get(jid);
+}
+
 function invalidateGroupMetadata(jid) {
   if (jid) {
     groupMetadataCache.del(jid);
@@ -168,7 +187,13 @@ function attachGroupMetadataCache(socket) {
 
   socket.ev.on("groups.update", (updates) => {
     for (const update of updates) {
-      invalidateGroupMetadata(update?.id);
+      // Avisos com os dados completos (lista de participantes) atualizam o
+      // cache; avisos parciais (ex.: só o nome mudou) apagam para rebuscar.
+      if (update?.id && Array.isArray(update.participants)) {
+        groupMetadataCache.set(update.id, update);
+      } else {
+        invalidateGroupMetadata(update?.id);
+      }
     }
   });
 
@@ -321,6 +346,10 @@ export async function connect() {
         scheduleReconnect();
       }
     } else if (connection === "open") {
+      warmGroupMetadataCache(socket)
+        .then(({ count, ms }) => infoLog(`Dados de ${count} grupo(s) carregados em ${ms}ms.`))
+        .catch((error) => warningLog(`Não consegui pré-carregar os grupos: ${error.message}`));
+
       clearScreenWithBanner();
       successLog("✅ Bot iniciado com sucesso!");
       successLog("Fui conectado com sucesso!");

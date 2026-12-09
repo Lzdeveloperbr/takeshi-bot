@@ -73,6 +73,17 @@ export async function onMessagesUpsert({ socket, messages, startProcess }) {
         recordMessageEnvelope(webMessage, hasPaymentMessage(webMessage));
       }
 
+      // Mensagens antigas (chegaram com o bot desligado) não viram comando:
+      // a moderação roda em paralelo, SEM segurar a fila. Assim, logo depois
+      // de ligar, as mensagens novas não esperam atrás das acumuladas.
+      if (isAtLeastMinutesInPast(timestamp)) {
+        if (webMessage?.message) {
+          messageHandler(socket, webMessage).catch(() => {});
+        }
+
+        continue;
+      }
+
       // Moderação (anti-pagamento, anti-palavra, anti-flood, anti-mídia...).
       // Se a mensagem foi apagada/punida, o comando dela não é executado.
       // Espera no máximo 5s: se o WhatsApp demorar a responder (ex.: dados do
