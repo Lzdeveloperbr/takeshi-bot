@@ -28,6 +28,25 @@ import { onGroupParticipantsUpdate } from "./onGroupParticipantsUpdate.js";
 import { countMessage } from "../utils/activity.js";
 import { learnClockOffset, wasSentBeforeStart } from "../utils/messageTiming.js";
 
+// Fila da moderação das mensagens antigas: UMA de cada vez, em segundo
+// plano. Assim não sai uma rajada de consultas ao WhatsApp ao ligar
+// (rate-overlimit) e os comandos novos não esperam.
+let backgroundModeration = Promise.resolve();
+let backgroundPending = 0;
+const MAX_BACKGROUND_PENDING = 500;
+
+function moderateInBackground(socket, webMessage) {
+  if (backgroundPending >= MAX_BACKGROUND_PENDING) return;
+
+  backgroundPending++;
+  backgroundModeration = backgroundModeration
+    .then(() => messageHandler(socket, webMessage))
+    .catch(() => {})
+    .finally(() => {
+      backgroundPending--;
+    });
+}
+
 /** O grupo tem alguma proteção (anti-*) ligada? */
 export function hasActiveModeration(remoteJid) {
   const restrictions = readGroupRestrictions()[remoteJid] || {};
@@ -94,7 +113,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
 
       if (isStale || isBacklog) {
         if (webMessage?.message) {
-          messageHandler(socket, webMessage).catch(() => {});
+          moderateInBackground(socket, webMessage);
         }
 
         if (isStale) {

@@ -67,6 +67,64 @@ const groupMetadataCache = new NodeCache({
   useClones: false,
 });
 
+// Últimos dados conhecidos de cada grupo (sem prazo de validade): usados
+// como reserva quando o WhatsApp bloqueia consultas (rate-overlimit).
+const lastKnownGroupMetadata = new Map();
+
+// Consultas em andamento: pedidos simultâneos do mesmo grupo esperam a
+// MESMA consulta, em vez de cada um fazer a sua.
+const groupMetadataInFlight = new Map();
+
+// Pré-carregamento de todos os grupos (ao conectar) em andamento.
+let warmingPromise = null;
+const WARM_WAIT_MS = 10_000;
+
+function storeGroupMetadata(jid, metadata) {
+  groupMetadataCache.set(jid, metadata);
+  lastKnownGroupMetadata.set(jid, metadata);
+}
+
+/**
+ * Busca os dados de um grupo do jeito mais econômico possível:
+ * cache -> espera o pré-carregamento -> consulta única por grupo ->
+ * últimos dados conhecidos (se o WhatsApp bloquear).
+ */
+export async function getGroupMetadataSmart(jid, fetchFromWhatsApp) {
+  const cached = groupMetadataCache.get(jid);
+  if (cached) return cached;
+
+  if (warmingPromise) {
+    await Promise.race([
+      warmingPromise.catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, WARM_WAIT_MS).unref?.()),
+    ]);
+
+    const warmed = groupMetadataCache.get(jid);
+    if (warmed) return warmed;
+  }
+
+  if (groupMetadataInFlight.has(jid)) {
+    return groupMetadataInFlight.get(jid);
+  }
+
+  const request = (async () => {
+    try {
+      const metadata = await fetchFromWhatsApp(jid);
+      storeGroupMetadata(jid, metadata);
+      return metadata;
+    } catch (error) {
+      const stale = lastKnownGroupMetadata.get(jid);
+      if (stale) return stale;
+      throw error;
+    } finally {
+      groupMetadataInFlight.delete(jid);
+    }
+  })();
+
+  groupMetadataInFlight.set(jid, request);
+  return request;
+}
+
 // Lista de aparelhos de cada usuário (usada ao enviar mensagens em grupos).
 // Mantida entre reconexões para não precisar buscar tudo de novo.
 const userDevicesCache = new NodeCache({ stdTTL: 5 * 60, useClones: false });
@@ -122,20 +180,31 @@ function scheduleReconnect() {
  */
 export async function warmGroupMetadataCache(socket) {
   const started = Date.now();
-  const groups = await socket.groupFetchAllParticipating();
 
-  for (const [jid, metadata] of Object.entries(groups || {})) {
-    groupMetadataCache.set(jid, metadata);
+  warmingPromise = (async () => {
+    const groups = await socket.groupFetchAllParticipating();
+
+    for (const [jid, metadata] of Object.entries(groups || {})) {
+      storeGroupMetadata(jid, metadata);
+    }
+
+    return groups;
+  })();
+
+  try {
+    const groups = await warmingPromise;
+    return { count: Object.keys(groups || {}).length, ms: Date.now() - started };
+  } finally {
+    warmingPromise = null;
   }
-
-  return { count: Object.keys(groups || {}).length, ms: Date.now() - started };
 }
 
 export function getCachedGroupMetadata(jid) {
   return groupMetadataCache.get(jid);
 }
 
-function invalidateGroupMetadata(jid) {
+/** Apaga o cache de um grupo (os "últimos dados conhecidos" continuam). */
+export function invalidateGroupMetadata(jid) {
   if (jid) {
     groupMetadataCache.del(jid);
   }
@@ -147,18 +216,7 @@ function invalidateGroupMetadata(jid) {
 function attachGroupMetadataCache(socket) {
   const originalGroupMetadata = socket.groupMetadata.bind(socket);
 
-  socket.groupMetadata = async (jid) => {
-    const cached = groupMetadataCache.get(jid);
-
-    if (cached) {
-      return cached;
-    }
-
-    const metadata = await originalGroupMetadata(jid);
-    groupMetadataCache.set(jid, metadata);
-
-    return metadata;
-  };
+  socket.groupMetadata = (jid) => getGroupMetadataSmart(jid, originalGroupMetadata);
 
   const mutatingGroupFunctions = [
     "groupParticipantsUpdate",
@@ -191,7 +249,7 @@ function attachGroupMetadataCache(socket) {
       // Avisos com os dados completos (lista de participantes) atualizam o
       // cache; avisos parciais (ex.: só o nome mudou) apagam para rebuscar.
       if (update?.id && Array.isArray(update.participants)) {
-        groupMetadataCache.set(update.id, update);
+        storeGroupMetadata(update.id, update);
       } else {
         invalidateGroupMetadata(update?.id);
       }
@@ -227,6 +285,9 @@ export async function connect() {
 
   const version = await getWaVersion();
 
+  // Referência ao socket para o cachedGroupMetadata (usado antes de existir).
+  const socketRef = { current: null };
+
   const socket = makeWASocket({
     version,
     logger,
@@ -244,12 +305,18 @@ export async function connect() {
     emitOwnEvents: true,
     msgRetryCounterCache,
     shouldSyncHistoryMessage: () => false,
-    cachedGroupMetadata: async (jid) => groupMetadataCache.get(jid),
+    // O envio de mensagens em grupo também precisa dos dados do grupo: usa o
+    // mesmo caminho econômico (sem isso, um bloqueio impede o bot de responder).
+    cachedGroupMetadata: async (jid) => {
+      if (!socketRef.current) return groupMetadataCache.get(jid);
+      return socketRef.current.groupMetadata(jid).catch(() => lastKnownGroupMetadata.get(jid));
+    },
     mediaCache,
     userDevicesCache,
   });
 
   attachGroupMetadataCache(socket);
+  socketRef.current = socket;
 
   if (!socket.authState.creds.registered) {
     clearScreenWithBanner();

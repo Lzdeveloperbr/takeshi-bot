@@ -151,12 +151,30 @@ export async function messageHandler(socket, webMessage) {
 
     return true;
   } catch (error) {
-    errorLog(
-      `Erro ao processar mensagem restrita. Verifique se eu estou como admin do grupo! Detalhes: ${error.message}`,
-    );
+    logModerationError(error);
   }
 
   return false;
+}
+
+let lastRateLimitLog = 0;
+
+function logModerationError(error) {
+  // Bloqueio temporário do WhatsApp por excesso de consultas: avisa no
+  // máximo uma vez por minuto, com a explicação certa.
+  if (/rate-overlimit/i.test(error?.message || "")) {
+    if (Date.now() - lastRateLimitLog > 60_000) {
+      lastRateLimitLog = Date.now();
+      errorLog(
+        "O WhatsApp limitou as consultas do bot por alguns instantes (rate-overlimit). Isso passa sozinho; o bot usa os últimos dados conhecidos dos grupos enquanto isso.",
+      );
+    }
+    return;
+  }
+
+  errorLog(
+    `Erro ao processar mensagem restrita. Verifique se eu estou como admin do grupo! Detalhes: ${error.message}`,
+  );
 }
 
 const STALE_MESSAGE_MS = 2 * 60 * 1000;
