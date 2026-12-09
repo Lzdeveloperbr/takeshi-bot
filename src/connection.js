@@ -31,6 +31,7 @@ import { PREFIX, TEMP_DIR } from "./config.js";
 import { load } from "./loader.js";
 import { badMacHandler } from "./utils/badMacHandler.js";
 import { mediaCache } from "./utils/mediaCache.js";
+import { markConnectionOpen, markDisconnected } from "./utils/messageTiming.js";
 import { onlyNumbers, question } from "./utils/index.js";
 import {
   bannerLog,
@@ -275,6 +276,8 @@ export async function connect() {
     const { connection, lastDisconnect } = update;
 
     if (connection === "close") {
+      markDisconnected();
+
       const error = lastDisconnect?.error;
       const statusCode = error?.output?.statusCode;
 
@@ -346,6 +349,9 @@ export async function connect() {
         scheduleReconnect();
       }
     } else if (connection === "open") {
+      // A partir de agora os comandos são respondidos (os de antes, não).
+      markConnectionOpen();
+
       warmGroupMetadataCache(socket)
         .then(({ count, ms }) => infoLog(`Dados de ${count} grupo(s) carregados em ${ms}ms.`))
         .catch((error) => warningLog(`Não consegui pré-carregar os grupos: ${error.message}`));
