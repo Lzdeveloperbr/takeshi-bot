@@ -65,10 +65,23 @@ export function loadCommonFunctions({ socket, webMessage }) {
     );
   };
 
+  const ownJids = [socket?.user?.id, socket?.user?.lid]
+    .filter(Boolean)
+    .map((jid) => jid.replace(/:[0-9]+(?=@)/, ""));
+  const isOwnChat = (jid) => ownJids.includes(jid);
+
   const sendTypingState = async (anotherJid = "") => {
     const sendToJid = anotherJid || remoteJid;
 
-    await socket.sendPresenceUpdate("composing", sendToJid);
+    // O "digitando..." é só visual: se falhar, a resposta segue
+    // normalmente. No chat consigo mesmo ele nem é enviado.
+    if (!isOwnChat(sendToJid)) {
+      try {
+        await socket.sendPresenceUpdate("composing", sendToJid);
+      } catch {
+        // Ignora.
+      }
+    }
 
     await delay(TIMEOUT_IN_MILLISECONDS_BY_EVENT);
   };
@@ -76,7 +89,15 @@ export function loadCommonFunctions({ socket, webMessage }) {
   const sendRecordState = async (anotherJid = "") => {
     const sendToJid = anotherJid || remoteJid;
 
-    await socket.sendPresenceUpdate("recording", sendToJid);
+    // O "gravando..." é só visual: se falhar, a resposta segue
+    // normalmente. No chat consigo mesmo ele nem é enviado.
+    if (!isOwnChat(sendToJid)) {
+      try {
+        await socket.sendPresenceUpdate("recording", sendToJid);
+      } catch {
+        // Ignora.
+      }
+    }
 
     await delay(TIMEOUT_IN_MILLISECONDS_BY_EVENT);
   };

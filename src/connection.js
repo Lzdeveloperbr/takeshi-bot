@@ -78,6 +78,7 @@ const groupMetadataInFlight = new Map();
 // Pré-carregamento de todos os grupos (ao conectar) em andamento.
 let warmingPromise = null;
 const WARM_WAIT_MS = 10_000;
+const GROUP_QUERY_TIMEOUT_MS = 15_000;
 
 function storeGroupMetadata(jid, metadata) {
   groupMetadataCache.set(jid, metadata);
@@ -89,7 +90,7 @@ function storeGroupMetadata(jid, metadata) {
  * cache -> espera o pré-carregamento -> consulta única por grupo ->
  * últimos dados conhecidos (se o WhatsApp bloquear).
  */
-export async function getGroupMetadataSmart(jid, fetchFromWhatsApp) {
+export async function getGroupMetadataSmart(jid, fetchFromWhatsApp, timeoutMs = GROUP_QUERY_TIMEOUT_MS) {
   const cached = groupMetadataCache.get(jid);
   if (cached) return cached;
 
@@ -109,7 +110,14 @@ export async function getGroupMetadataSmart(jid, fetchFromWhatsApp) {
 
   const request = (async () => {
     try {
-      const metadata = await fetchFromWhatsApp(jid);
+      // Prazo máximo: uma consulta travada não pode segurar todos os pedidos
+      // daquele grupo (todos esperam esta mesma consulta).
+      const metadata = await Promise.race([
+        fetchFromWhatsApp(jid),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("timeout ao buscar dados do grupo")), timeoutMs).unref?.(),
+        ),
+      ]);
       storeGroupMetadata(jid, metadata);
       return metadata;
     } catch (error) {
@@ -201,6 +209,49 @@ export async function warmGroupMetadataCache(socket) {
 
 export function getCachedGroupMetadata(jid) {
   return groupMetadataCache.get(jid);
+}
+
+const stripDevice = (jid) => jid?.replace(/:[0-9]+(?=@)/, "");
+
+/**
+ * Envio mais resistente: se uma mensagem falhar,
+ * 1. tenta de novo SEM a mensagem citada (citação com problema derruba o envio);
+ * 2. no chat consigo mesmo, tenta pelo número (PN) se falhou pelo LID.
+ * Se ainda assim falhar, mostra o motivo no Termux.
+ */
+export function attachResilientSend(socket) {
+  const originalSendMessage = socket.sendMessage.bind(socket);
+
+  socket.sendMessage = async (jid, content, options = {}) => {
+    try {
+      return await originalSendMessage(jid, content, options);
+    } catch (error) {
+      const withoutQuote = { ...options };
+      delete withoutQuote.quoted;
+
+      if (options?.quoted) {
+        try {
+          return await originalSendMessage(jid, content, withoutQuote);
+        } catch {
+          // Tenta a próxima alternativa.
+        }
+      }
+
+      const ownLid = stripDevice(socket.user?.lid);
+      const ownPn = stripDevice(socket.user?.id);
+
+      if (ownLid && ownPn && jid === ownLid) {
+        try {
+          return await originalSendMessage(ownPn, content, withoutQuote);
+        } catch {
+          // Mostra o erro original abaixo.
+        }
+      }
+
+      errorLog(`Não consegui enviar mensagem para ${jid}: ${error.message}`);
+      throw error;
+    }
+  };
 }
 
 /** Apaga o cache de um grupo (os "últimos dados conhecidos" continuam). */
@@ -316,6 +367,7 @@ export async function connect() {
   });
 
   attachGroupMetadataCache(socket);
+  attachResilientSend(socket);
   socketRef.current = socket;
 
   if (!socket.authState.creds.registered) {
