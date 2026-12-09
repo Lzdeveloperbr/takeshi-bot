@@ -26,6 +26,7 @@ import { hasPaymentMessage } from "../utils/paymentMessage.js";
 import { handleAfkReferences } from "./afkHandler.js";
 import { onGroupParticipantsUpdate } from "./onGroupParticipantsUpdate.js";
 import { countMessage } from "../utils/activity.js";
+import { learnClockOffset, wasSentBeforeStart } from "../utils/messageTiming.js";
 
 /** O grupo tem alguma proteção (anti-*) ligada? */
 export function hasActiveModeration(remoteJid) {
@@ -37,10 +38,12 @@ export function hasActiveModeration(remoteJid) {
 }
 
 export async function onMessagesUpsert({ socket, messages, type, startProcess }) {
-  // Mensagens enviadas ANTES do bot ligar chegam como "append" (estavam
-  // esperando no servidor). Elas são moderadas, mas não viram comando: o bot
-  // só responde o que foi mandado depois de iniciar.
-  const isBacklog = type === "append";
+  // Mensagens enviadas ANTES do bot ligar chegam num pacote "append". Mas o
+  // Baileys pode juntar mensagens novas no mesmo pacote, então cada uma é
+  // conferida pelo horário (veja utils/messageTiming.js). As de antes de
+  // ligar são moderadas, mas não viram comando.
+  const isAppendBatch = type === "append";
+  let skippedOld = 0;
 
   if (!messages.length) {
     return;
@@ -71,6 +74,12 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       }
 
       const timestamp = webMessage.messageTimestamp;
+
+      if (type === "notify") {
+        learnClockOffset(timestamp);
+      }
+
+      const isBacklog = isAppendBatch && wasSentBeforeStart(timestamp);
 
       // Registra o envelope (id -> autor/estado) de TODA mensagem de grupo,
       // para corroborar marcações de pagamento e impedir forja (banir inocente).
@@ -180,6 +189,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       // Mensagens de antes do bot ligar: entradas/saídas e silenciados já
       // foram tratados acima; comandos não são executados.
       if (isBacklog) {
+        skippedOld++;
         continue;
       }
 
@@ -215,5 +225,9 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
 
       continue;
     }
+  }
+
+  if (skippedOld) {
+    infoLog(`${skippedOld} mensagem(ns) enviada(s) antes de o bot ligar foram ignoradas (não viram comando).`);
   }
 }

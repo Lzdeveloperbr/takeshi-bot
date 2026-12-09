@@ -7,6 +7,13 @@ import { describe, it } from "node:test";
 import { getCachedGroupMetadata, warmGroupMetadataCache } from "../connection.js";
 import { onMessagesUpsert } from "../middlewares/onMesssagesUpsert.js";
 import { resetCommandCooldowns } from "../utils/cooldown.js";
+import {
+  learnClockOffset,
+  markConnectionOpen,
+  markDisconnected,
+  resetMessageTiming,
+  wasSentBeforeStart,
+} from "../utils/messageTiming.js";
 
 describe("velocidade ao ligar", () => {
   it("mensagens antigas não seguram a resposta de um comando novo", async () => {
@@ -84,6 +91,8 @@ describe("comandos mandados antes do bot ligar", () => {
 
   it("não executa comandos que estavam esperando o bot ligar (append)", async () => {
     resetCommandCooldowns();
+    resetMessageTiming();
+    markConnectionOpen();
     const replies = [];
     await onMessagesUpsert({ socket: fakeSocket(replies), type: "append", startProcess: Date.now(), messages: [ping("A1")] });
     assert.ok(!replies.some((text) => text.includes("Pong")));
@@ -124,5 +133,64 @@ describe("comandos mandados antes do bot ligar", () => {
       if (backup === undefined) fs.rmSync(file, { force: true });
       else fs.writeFileSync(file, backup);
     }
+  });
+});
+
+describe("pacote misturado ao ligar (antigas + novas)", () => {
+  it("responde a mensagem nova mesmo que o Baileys marque o pacote todo como append", async () => {
+    resetCommandCooldowns();
+    resetMessageTiming();
+    markConnectionOpen();
+
+    const replies = [];
+    const socket = {
+      user: { id: "999@s.whatsapp.net", lid: "888@lid" },
+      groupMetadata: async (jid) => ({ id: jid, owner: "1@lid", participants: [{ id: "123@lid", admin: null }] }),
+      sendMessage: async (jid, content) => {
+        replies.push(content.text || "");
+        return { key: { id: "x" } };
+      },
+      sendPresenceUpdate: async () => {},
+    };
+    const now = Math.floor(Date.now() / 1000);
+
+    await onMessagesUpsert({
+      socket,
+      type: "append",
+      startProcess: Date.now(),
+      messages: [
+        { key: { remoteJid: "misturado@g.us", id: "OLD", participant: "777@lid" }, messageTimestamp: now - 120, message: { conversation: "/ping" } },
+        { key: { remoteJid: "misturado@g.us", id: "NEW", participant: "123@lid" }, messageTimestamp: now + 1, message: { conversation: "/ping" } },
+      ],
+    });
+
+    assert.strictEqual(replies.filter((text) => text.includes("Pong")).length, 1);
+  });
+});
+
+describe("horários de início, quedas e relógio", () => {
+  it("só o que foi enviado antes de ligar é ignorado", () => {
+    resetMessageTiming();
+    markConnectionOpen(100_000);
+    assert.strictEqual(wasSentBeforeStart(90), true);
+    assert.strictEqual(wasSentBeforeStart(100), false);
+  });
+
+  it("mensagens enviadas durante uma queda de conexão são respondidas", () => {
+    resetMessageTiming();
+    markConnectionOpen(100_000);
+    markDisconnected(200_000);
+    markConnectionOpen(260_000);
+    assert.strictEqual(wasSentBeforeStart(230), false);
+    assert.strictEqual(wasSentBeforeStart(90), true);
+  });
+
+  it("corrige a diferença entre o relógio do celular e o do WhatsApp", () => {
+    resetMessageTiming();
+    // Celular 30s adiantado: abriu às "130s" do celular = 100s do servidor.
+    markConnectionOpen(130_000);
+    learnClockOffset(110, 140_500);
+    assert.strictEqual(wasSentBeforeStart(105), false, "enviada depois de ligar");
+    assert.strictEqual(wasSentBeforeStart(80), true, "enviada antes de ligar");
   });
 });
