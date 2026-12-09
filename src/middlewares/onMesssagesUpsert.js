@@ -36,7 +36,12 @@ export function hasActiveModeration(remoteJid) {
   );
 }
 
-export async function onMessagesUpsert({ socket, messages, startProcess }) {
+export async function onMessagesUpsert({ socket, messages, type, startProcess }) {
+  // Mensagens enviadas ANTES do bot ligar chegam como "append" (estavam
+  // esperando no servidor). Elas são moderadas, mas não viram comando: o bot
+  // só responde o que foi mandado depois de iniciar.
+  const isBacklog = type === "append";
+
   if (!messages.length) {
     return;
   }
@@ -76,12 +81,16 @@ export async function onMessagesUpsert({ socket, messages, startProcess }) {
       // Mensagens antigas (chegaram com o bot desligado) não viram comando:
       // a moderação roda em paralelo, SEM segurar a fila. Assim, logo depois
       // de ligar, as mensagens novas não esperam atrás das acumuladas.
-      if (isAtLeastMinutesInPast(timestamp)) {
+      const isStale = isAtLeastMinutesInPast(timestamp);
+
+      if (isStale || isBacklog) {
         if (webMessage?.message) {
           messageHandler(socket, webMessage).catch(() => {});
         }
 
-        continue;
+        if (isStale) {
+          continue;
+        }
       }
 
       // Moderação (anti-pagamento, anti-palavra, anti-flood, anti-mídia...).
@@ -90,6 +99,7 @@ export async function onMessagesUpsert({ socket, messages, startProcess }) {
       // grupo), o comando não fica travado. Se estourar o tempo num grupo com
       // proteções ligadas, o comando NÃO roda (a mensagem ainda pode ser punida).
       if (
+        !isBacklog &&
         webMessage?.message &&
         (await Promise.race([
           messageHandler(socket, webMessage),
@@ -165,6 +175,12 @@ export async function onMessagesUpsert({ socket, messages, startProcess }) {
           webMessage.key?.participant?.replace(/:[0-9]+(?=@)/, "") ||
             webMessage.key?.participantAlt,
         );
+      }
+
+      // Mensagens de antes do bot ligar: entradas/saídas e silenciados já
+      // foram tratados acima; comandos não são executados.
+      if (isBacklog) {
+        continue;
       }
 
       const commonFunctions = loadCommonFunctions({ socket, webMessage });

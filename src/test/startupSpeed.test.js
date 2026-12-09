@@ -60,3 +60,69 @@ describe("velocidade ao ligar", () => {
     assert.strictEqual(getCachedGroupMetadata("pre2@g.us").id, "pre2@g.us");
   });
 });
+
+describe("comandos mandados antes do bot ligar", () => {
+  function fakeSocket(replies, removed = []) {
+    return {
+      user: { id: "999@s.whatsapp.net", lid: "888@lid" },
+      groupMetadata: async (jid) => ({ id: jid, owner: "1@lid", participants: [{ id: "123@lid", admin: null }] }),
+      sendMessage: async (jid, content) => {
+        replies.push(content.text || "");
+        return { key: { id: "x" } };
+      },
+      sendPresenceUpdate: async () => {},
+      groupParticipantsUpdate: async (jid, ids) => removed.push(...ids),
+    };
+  }
+
+  const ping = (id) => ({
+    key: { remoteJid: "antes-de-ligar@g.us", fromMe: false, id, participant: "123@lid" },
+    // Mandado há 1 minuto: dentro dos 5 min, então só o tipo diferencia.
+    messageTimestamp: Math.floor(Date.now() / 1000) - 60,
+    message: { conversation: "/ping" },
+  });
+
+  it("não executa comandos que estavam esperando o bot ligar (append)", async () => {
+    resetCommandCooldowns();
+    const replies = [];
+    await onMessagesUpsert({ socket: fakeSocket(replies), type: "append", startProcess: Date.now(), messages: [ping("A1")] });
+    assert.ok(!replies.some((text) => text.includes("Pong")));
+  });
+
+  it("executa comandos mandados com o bot ligado (notify)", async () => {
+    resetCommandCooldowns();
+    const replies = [];
+    await onMessagesUpsert({ socket: fakeSocket(replies), type: "notify", startProcess: Date.now(), messages: [ping("N1")] });
+    assert.ok(replies.some((text) => text.includes("Pong")));
+  });
+
+  it("a lista negra continua removendo quem entrou com o bot desligado", async () => {
+    const { setBlacklisted } = await import("../utils/database.js");
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const file = path.resolve(import.meta.dirname, "..", "..", "database", "blacklist.json");
+    const backup = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
+
+    try {
+      setBlacklisted("antes-de-ligar@g.us", "banido@lid", true);
+      const removed = [];
+      await onMessagesUpsert({
+        socket: fakeSocket([], removed),
+        type: "append",
+        startProcess: Date.now(),
+        messages: [
+          {
+            key: { remoteJid: "antes-de-ligar@g.us", id: "S1" },
+            messageTimestamp: Math.floor(Date.now() / 1000) - 60,
+            messageStubType: 31,
+            messageStubParameters: ["banido@lid"],
+          },
+        ],
+      });
+      assert.deepStrictEqual(removed, ["banido@lid"]);
+    } finally {
+      if (backup === undefined) fs.rmSync(file, { force: true });
+      else fs.writeFileSync(file, backup);
+    }
+  });
+});

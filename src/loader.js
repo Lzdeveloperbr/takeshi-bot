@@ -40,6 +40,8 @@ export function load(socket) {
         onMessagesUpsert({
           socket,
           messages: data.messages,
+          // "append" = mensagens que estavam esperando o bot ligar (offline).
+          type: data.type,
           startProcess,
         }),
       data,
