@@ -86,3 +86,21 @@ describe("ao ligar com muitas mensagens antigas", () => {
     assert.ok(maxConcurrent <= 2, `consultas simultâneas demais: ${maxConcurrent}`);
   });
 });
+
+describe("consulta travada", () => {
+  it("não segura os pedidos para sempre: usa os últimos dados conhecidos", async () => {
+    await getGroupMetadataSmart("travado@g.us", async (jid) => ({ id: jid, subject: "Conhecido", participants: [] }));
+    invalidateGroupMetadata("travado@g.us");
+
+    const neverAnswers = () => new Promise(() => {});
+    const started = Date.now();
+    // Mantém o processo vivo como a conexão do WhatsApp faz no bot real.
+    const keepAlive = setInterval(() => {}, 50);
+    const result = await getGroupMetadataSmart("travado@g.us", neverAnswers, 200).finally(() =>
+      clearInterval(keepAlive),
+    );
+
+    assert.strictEqual(result.subject, "Conhecido");
+    assert.ok(Date.now() - started < 2000);
+  });
+});
