@@ -35,6 +35,23 @@ export function installConsoleNoiseFilter() {
     originalConsoleInfo(...args);
   };
 
+  // Erros internos da criptografia (libsignal): o bot já mostra um aviso
+  // em português e conserta sozinho (veja sessionRepair.js).
+  const originalConsoleError = console.error.bind(console);
+
+  console.error = (...args) => {
+    const first = String(args[0] ?? "");
+
+    if (
+      first.startsWith("Failed to decrypt message with any known session") ||
+      first.startsWith("Session error:")
+    ) {
+      return;
+    }
+
+    originalConsoleError(...args);
+  };
+
   consoleNoiseFilterInstalled = true;
 }
 

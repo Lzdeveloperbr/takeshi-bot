@@ -32,6 +32,7 @@ import { load } from "./loader.js";
 import { badMacHandler } from "./utils/badMacHandler.js";
 import { mediaCache } from "./utils/mediaCache.js";
 import { markConnectionOpen, markDisconnected } from "./utils/messageTiming.js";
+import { onBaileysLog } from "./utils/sessionRepair.js";
 import { onlyNumbers, question } from "./utils/index.js";
 import {
   bannerLog,
@@ -48,8 +49,29 @@ if (!fs.existsSync(TEMP_DIR)) {
   fs.mkdirSync(TEMP_DIR, { recursive: true });
 }
 
+// Números do próprio bot (para reconhecer falhas nas mensagens dele mesmo).
+let ownJids = [];
+
 const logger = pino(
-  { timestamp: () => `,"time":"${new Date().toJSON()}"` },
+  {
+    timestamp: () => `,"time":"${new Date().toJSON()}"`,
+    hooks: {
+      // O Baileys descarta algumas mensagens que não consegue ler sem avisar
+      // o bot; o registro interno dele é o único sinal. Veja sessionRepair.js.
+      logMethod(args, method) {
+        try {
+          const [entry, message] = args;
+          if (message === "failed to decrypt message") {
+            onBaileysLog({ ...entry, msg: message }, ownJids);
+          }
+        } catch {
+          // Nunca atrapalha o registro.
+        }
+
+        return method.apply(this, args);
+      },
+    },
+  },
   pino.destination(path.join(TEMP_DIR, "wa-logs.txt")),
 );
 
@@ -343,7 +365,10 @@ export async function connect() {
     version,
     logger,
     defaultQueryTimeoutMs: undefined,
-    retryRequestDelayMs: 5000,
+    // Espera após pedir o reenvio de uma mensagem que não deu para ler.
+    // Ela trava a fila de TODAS as mensagens recebidas, então fica no padrão
+    // do Baileys (250ms). Com 5000ms, cada falha congelava o bot por 5s.
+    retryRequestDelayMs: 250,
     auth: state,
     shouldIgnoreJid: (jid) =>
       isJidBroadcast(jid) || isJidStatusBroadcast(jid) || isJidNewsletter(jid),
@@ -470,6 +495,7 @@ export async function connect() {
     } else if (connection === "open") {
       // A partir de agora os comandos são respondidos (os de antes, não).
       markConnectionOpen();
+      ownJids = [socket.user?.id, socket.user?.lid].filter(Boolean);
 
       warmGroupMetadataCache(socket)
         .then(({ count, ms }) => infoLog(`Dados de ${count} grupo(s) carregados em ${ms}ms.`))

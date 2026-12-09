@@ -9,6 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { ASSETS_DIR } from "../config.js";
 import { errorLog, warningLog } from "./logger.js";
 
 class BadMacHandler {
@@ -40,30 +41,21 @@ class BadMacHandler {
 
   clearProblematicSessionFiles() {
     try {
-      const baileysFolder = path.resolve(
-        process.cwd(),
-        "assets",
-        "auth",
-        "baileys"
-      );
+      const baileysFolder = path.resolve(ASSETS_DIR, "auth", "baileys");
 
       if (!fs.existsSync(baileysFolder)) {
         return false;
       }
 
-      const files = fs.readdirSync(baileysFolder);
+      // Apaga só as sessões de criptografia com cada contato ("session-*").
+      // Credenciais, chaves do app e pre-keys ficam; o WhatsApp recria as
+      // sessões sozinho na próxima mensagem.
       let removedCount = 0;
 
-      for (const file of files) {
-        const filePath = path.join(baileysFolder, file);
-        if (fs.statSync(filePath).isFile()) {
-          if (
-            file.includes("app-state-sync-key") ||
-            file === "creds.json" ||
-            file.includes("app-state-sync-version")
-          ) {
-            continue;
-          }
+      for (const file of fs.readdirSync(baileysFolder)) {
+        if (file.startsWith("session-") && file.endsWith(".json")) {
+          fs.unlinkSync(path.join(baileysFolder, file));
+          removedCount++;
         }
       }
 
@@ -80,6 +72,7 @@ class BadMacHandler {
       return false;
     }
   }
+
 
   incrementErrorCount() {
     this.errorCount++;

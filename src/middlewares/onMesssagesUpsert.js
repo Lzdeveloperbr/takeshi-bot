@@ -32,6 +32,7 @@ import {
   wasSentBeforeStart,
 } from "../utils/messageTiming.js";
 import { getMessageText } from "../utils/floodTracker.js";
+import { isDecryptFailure } from "../utils/sessionRepair.js";
 
 // Fila da moderação das mensagens antigas: UMA de cada vez, em segundo
 // plano. Assim não sai uma rajada de consultas ao WhatsApp ao ligar
@@ -114,6 +115,12 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
 
       // Processa grupos e conversas privadas; ignora status, canais e broadcasts.
       if (!isSupportedChat) {
+        continue;
+      }
+
+      // Mensagem que não deu para descriptografar (chega vazia). A falha já é
+      // contada pelo registro do Baileys (utils/sessionRepair.js).
+      if (isDecryptFailure(webMessage)) {
         continue;
       }
 
