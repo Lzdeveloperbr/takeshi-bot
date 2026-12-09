@@ -73,6 +73,34 @@ function logCommand(webMessage, remoteJid, outcome) {
   infoLog(`📩 ${command} ${where} → ${outcome}`);
 }
 
+// Modo de diagnóstico (npm run debug): mostra TODA mensagem que chega,
+// antes de qualquer filtro do bot.
+const DEBUG_MESSAGES = process.env.BOT_DEBUG === "1";
+
+function describeContent(webMessage) {
+  const message = webMessage?.message;
+
+  if (!message) {
+    return webMessage?.messageStubType
+      ? `SEM CONTEÚDO (aviso ${webMessage.messageStubType}${webMessage.messageStubParameters?.length ? `: ${String(webMessage.messageStubParameters[0]).slice(0, 60)}` : ""})`
+      : "SEM CONTEÚDO";
+  }
+
+  const keys = Object.keys(message).filter((key) => key !== "messageContextInfo");
+  const text = getMessageText(webMessage);
+  return `${keys.join(",") || "?"}${text ? ` "${text.slice(0, 40)}"` : ""}`;
+}
+
+function debugLog(webMessage, type) {
+  const key = webMessage?.key || {};
+  const ts = Number(webMessage?.messageTimestamp?.toNumber?.() ?? webMessage?.messageTimestamp);
+  const age = ts ? `${Math.round(Date.now() / 1000 - ts)}s` : "?";
+
+  infoLog(
+    `🔎 [debug] chat=${key.remoteJid} de=${key.participant || "-"} eu=${key.fromMe ? "sim" : "não"} tipo=${type || "-"} idade=${age} → ${describeContent(webMessage)}`,
+  );
+}
+
 /** O grupo tem alguma proteção (anti-*) ligada? */
 export function hasActiveModeration(remoteJid) {
   const restrictions = readGroupRestrictions()[remoteJid] || {};
@@ -94,7 +122,15 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
     return;
   }
 
+  if (DEBUG_MESSAGES) {
+    infoLog(`🔎 [debug] evento messages.upsert: ${messages.length} mensagem(ns), tipo=${type || "-"}`);
+  }
+
   for (const webMessage of messages) {
+    if (DEBUG_MESSAGES) {
+      debugLog(webMessage, type);
+    }
+
     if (DEVELOPER_MODE) {
       infoLog(
         `\n\n⪨========== [ MENSAGEM RECEBIDA ] ==========⪩ \n\n${JSON.stringify(
