@@ -58,11 +58,18 @@ const logger = pino(
     hooks: {
       // O Baileys descarta algumas mensagens que não consegue ler sem avisar
       // o bot; o registro interno dele é o único sinal. Veja sessionRepair.js.
-      logMethod(args, method) {
+      logMethod(args, method, level) {
         try {
           const [entry, message] = args;
           if (message === "failed to decrypt message") {
             onBaileysLog({ ...entry, msg: message }, ownJids);
+          }
+
+          // npm run debug: mostra os erros internos do WhatsApp na tela.
+          if (process.env.BOT_DEBUG === "1" && level >= 40) {
+            const text = typeof entry === "string" ? entry : message;
+            const detail = entry?.err?.message || entry?.error?.message || entry?.trace || "";
+            warningLog(`[baileys] ${text || "?"}${detail ? ` — ${String(detail).slice(0, 120)}` : ""}`);
           }
         } catch {
           // Nunca atrapalha o registro.
@@ -75,7 +82,8 @@ const logger = pino(
   pino.destination(path.join(TEMP_DIR, "wa-logs.txt")),
 );
 
-logger.level = "error";
+// No modo debug, registra também os avisos (warn) do WhatsApp.
+logger.level = process.env.BOT_DEBUG === "1" ? "warn" : "error";
 
 const msgRetryCounterCache = new NodeCache();
 

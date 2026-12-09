@@ -239,6 +239,10 @@ Runtime and dependency snapshot is in the root `package.json`
 Project-level scripts:
 
 - `npm start`
+- `npm run diagnostico` → `scripts/diagnose.mjs`: config, clock, auth files, duplicate
+  processes, tools, database and a summary of `assets/temp/wa-logs.txt`
+- `npm run debug` → starts with `BOT_DEBUG=1`: logs every incoming message (before any
+  filter) and Baileys warnings/errors on screen
 - `npm run start:24h` → `scripts/start-24h.sh`, restarts the bot when it exits (hosts without systemd)
 - `scripts/install-vps.sh` → one-command VPS install (clone/update keeping config.js and
   database/, asks bot name and OWNER_LID, pairs, then runs setup-vps.sh)

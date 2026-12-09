@@ -1,11 +1,13 @@
 {
   "name": "takeshi-bot",
-  "version": "8.34.0",
+  "version": "8.35.0",
   "description": "Um bot de WhatsApp multifunções.",
   "main": "index.js",
   "type": "module",
   "scripts": {
     "start": "node ./src/index.js",
+    "debug": "BOT_DEBUG=1 node ./src/index.js",
+    "diagnostico": "node ./scripts/diagnose.mjs",
     "start:24h": "bash ./scripts/start-24h.sh",
     "test": "node ./src/test.js",
     "test:all": "node --test --test-concurrency=1",
