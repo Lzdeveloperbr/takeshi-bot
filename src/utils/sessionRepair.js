@@ -58,10 +58,10 @@ export function deleteSessionsFor(jids, authFolder = path.resolve(ASSETS_DIR, "a
 
 /**
  * Registra uma falha; ao repetir, conserta a sessão daquela pessoa.
- * @param {{ senderJids: string[], isSelf: boolean }} failure
+ * @param {{ senderJids: string[], isSelf: boolean, group?: string }} failure
  * @returns {"logged" | "repaired" | "ignored"}
  */
-export function registerDecryptFailure({ senderJids, isSelf }, { now = Date.now(), authFolder } = {}) {
+export function registerDecryptFailure({ senderJids, isSelf, group }, { now = Date.now(), authFolder } = {}) {
   const jids = (senderJids || []).filter(Boolean);
   if (!jids.length) return "ignored";
 
@@ -72,8 +72,9 @@ export function registerDecryptFailure({ senderJids, isSelf }, { now = Date.now(
 
   if (!lastWarning.has(key) || now - lastWarning.get(key) > 60_000) {
     lastWarning.set(key, now);
+    const where = group ? ` no grupo ${userOf(group)}` : "";
     warningLog(
-      `Não consegui ler uma mensagem ${isSelf ? "sua (do seu próprio número)" : `de ${key}`} (falha de criptografia).`,
+      `Não consegui ler uma mensagem ${isSelf ? "sua (do seu próprio número)" : `de ${key}`}${where} (falha de criptografia).`,
     );
   }
 
@@ -103,9 +104,19 @@ export function onBaileysLog(entry, ownJids = []) {
   if (entry.msg !== "failed to decrypt message") return null;
 
   const isSelf = !!entry.key?.fromMe;
-  const senderJids = isSelf ? ownJids : [entry.sender, entry.author, entry.key?.participant || entry.key?.remoteJid];
+  const chat = entry.key?.remoteJid || entry.sender;
+  const group = String(chat || "").endsWith("@g.us") ? chat : undefined;
 
-  return registerDecryptFailure({ senderJids, isSelf });
+  // Em grupo, quem mandou é o "author" (participante), não o grupo: a conta
+  // e o conserto são da PESSOA (antes, falhas de pessoas diferentes do mesmo
+  // grupo somavam juntas e o aviso mostrava o número do grupo).
+  const senderJids = isSelf
+    ? ownJids
+    : group
+      ? [entry.author || entry.key?.participant, entry.key?.participant, entry.key?.participantAlt]
+      : [entry.sender, entry.author, entry.key?.remoteJid, entry.key?.remoteJidAlt];
+
+  return registerDecryptFailure({ senderJids, isSelf, group });
 }
 
 export function resetSessionRepair() {
