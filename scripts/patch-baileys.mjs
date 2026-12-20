@@ -9,7 +9,8 @@ const marker = '// Alterado por: Dev Gui';
 const files = {
     types: path.join(baileysDir, 'lib', 'Types', 'Message.d.ts'),
     socket: path.join(baileysDir, 'lib', 'Socket', 'messages-send.js'),
-    utils: path.join(baileysDir, 'lib', 'Utils', 'messages.js')
+    utils: path.join(baileysDir, 'lib', 'Utils', 'messages.js'),
+    receive: path.join(baileysDir, 'lib', 'Socket', 'messages-recv.js')
 };
 
 const read = filePath => {
@@ -800,8 +801,75 @@ if (!existsSync(baileysDir)) {
     throw new Error(`Baileys nao instalado em ${baileysDir}. Rode npm i antes.`);
 }
 
+/**
+ * Correcoes da RECEPCAO de mensagens (Scarlett Bot). Sao opcionais: se o
+ * trecho nao existir (versao diferente do Baileys, que ja pode ter corrigido
+ * isso), so avisa e segue, sem quebrar o npm install.
+ */
+const receivePatches = [
+    {
+        // O WhatsApp passou a entregar os status dos contatos como <status>.
+        // Enquanto o bot nao confirma (ack), o servidor PARA de entregar todas
+        // as outras mensagens: o bot fica conectado, mas surdo. (Corrigido no
+        // Baileys 7.0.1; isto cobre instalacoes que ficaram numa versao antiga.)
+        name: 'confirmar <status> do WhatsApp',
+        sentinel: "ws.on('CB:status'",
+        anchor: `    ws.on('CB:notification', async (node) => {
+        await processNode('notification', node, 'handling notification', handleNotification);
+    });`,
+        apply: (contents, anchor) => contents.replace(anchor, `    // Alterado (Scarlett Bot): sem confirmar os <status>, o WhatsApp para de entregar as mensagens.
+    ws.on('CB:status', async (node) => {
+        await processNode('message', node, 'processing status', handleMessage);
+    });
+${anchor}`)
+    },
+    {
+        // A sincronizacao de dados do app era esperada ANTES de confirmar o
+        // aviso: se ela demorasse ou travasse, a confirmacao e a fila de avisos
+        // travavam junto. Agora confirma na hora e sincroniza em segundo plano
+        // (igual ao WhatsApp Web e ao Baileys 7.2).
+        name: 'sincronizacao em segundo plano',
+        sentinel: 'failed to resync app state in background',
+        anchor: `                    const name = update.attrs.name;
+                    await resyncAppState([name], false);`,
+        apply: (contents, anchor) => contents.replace(anchor, `                    const name = update.attrs.name;
+                    // Alterado (Scarlett Bot): nao segura a confirmacao do aviso esperando a sincronizacao.
+                    resyncAppState([name], false).catch(error => logger.warn({ error, name }, 'failed to resync app state in background'));`)
+    }
+];
+
+const patchReceive = () => {
+    const filePath = files.receive;
+
+    if (!existsSync(filePath)) {
+        console.warn('[patch-baileys] Aviso: messages-recv.js nao encontrado; correcoes de recepcao ignoradas.');
+        return;
+    }
+
+    const original = read(filePath);
+    let contents = original;
+
+    for (const patch of receivePatches) {
+        if (contents.includes(patch.sentinel)) {
+            continue;
+        }
+
+        if (!contents.includes(patch.anchor)) {
+            console.warn(`[patch-baileys] Aviso: trecho nao encontrado (${patch.name}); ignorado.`);
+            continue;
+        }
+
+        contents = patch.apply(contents, patch.anchor);
+    }
+
+    if (contents !== original) {
+        write(filePath, ensureHeader(contents));
+    }
+};
+
 patchTypes();
 patchUtils();
 patchSocket();
+patchReceive();
 
 console.log('[patch-baileys] Compatibilidade Dev Gui aplicada em baileys/lib.');
