@@ -27,8 +27,11 @@ import { handleAfkReferences } from "./afkHandler.js";
 import { onGroupParticipantsUpdate } from "./onGroupParticipantsUpdate.js";
 import { countMessage } from "../utils/activity.js";
 import {
+  isClockReliable,
   isStaleMessage,
   learnClockOffset,
+  messageAgeMs,
+  wasSentAfterStart,
   wasSentBeforeStart,
 } from "../utils/messageTiming.js";
 import { getMessageText } from "../utils/floodTracker.js";
@@ -46,6 +49,50 @@ const MAX_BACKGROUND_PENDING = 500;
 // vez faria o WhatsApp bloquear o bot por excesso de pedidos.
 const BACKLOG_MODERATION_MAX_MINUTES = 15;
 
+// Mensagem velha demais para virar comando.
+const STALE_MESSAGE_MINUTES = 5;
+// Mas quem mandou com o bot JÁ LIGADO é respondido mesmo se o WhatsApp
+// entregar atrasado: ao conectar, ele entrega primeiro tudo o que acumulou
+// com o bot desligado e só depois as mensagens novas.
+const LATE_DELIVERY_MAX_MINUTES = 30;
+
+// Comandos de mais de 1h atrás (acúmulo de muito tempo desligado) não ganham
+// uma linha cada no Termux: entram num resumo.
+const OLD_COMMAND_DETAIL_MAX_MINUTES = 60;
+const OLD_SUMMARY_EVERY_MS = 30_000;
+const oldSummary = { messages: 0, commands: 0, timer: null };
+
+function flushOldSummary() {
+  oldSummary.timer = null;
+  const { messages, commands } = oldSummary;
+  oldSummary.messages = 0;
+  oldSummary.commands = 0;
+
+  if (!messages) return;
+
+  infoLog(
+    `📥 ${messages} mensagem(ns) de antes de o bot ligar recebida(s): não viram comando${commands ? ` (${commands} eram comandos antigos)` : ""}.`,
+  );
+}
+
+function noteOldMessages(messages, commands) {
+  if (!messages && !commands) return;
+
+  oldSummary.messages += messages;
+  oldSummary.commands += commands;
+
+  if (!oldSummary.timer) {
+    oldSummary.timer = setTimeout(flushOldSummary, OLD_SUMMARY_EVERY_MS);
+    oldSummary.timer.unref?.();
+  }
+}
+
+/** Mostra o resumo pendente agora (usado nos testes). */
+export function flushOldMessagesSummary() {
+  clearTimeout(oldSummary.timer);
+  flushOldSummary();
+}
+
 function moderateInBackground(socket, webMessage) {
   if (backgroundPending >= MAX_BACKGROUND_PENDING) return;
 
@@ -62,11 +109,12 @@ function moderateInBackground(socket, webMessage) {
  * Mostra no Termux os comandos recebidos e o que aconteceu com eles
  * (ajuda a descobrir por que o bot não respondeu).
  */
-function logCommand(webMessage, remoteJid, outcome) {
+function logCommand(webMessage, remoteJid, outcome, { quiet = false } = {}) {
   const text = getMessageText(webMessage).trim();
   const prefix = getPrefix(remoteJid);
 
-  if (!prefix || !text.startsWith(prefix) || text.length < 2) return;
+  if (!prefix || !text.startsWith(prefix) || text.length < 2) return false;
+  if (quiet) return true;
 
   const command = text.split(/\s/)[0].slice(0, 30);
   const where = remoteJid.endsWith("@g.us")
@@ -76,6 +124,31 @@ function logCommand(webMessage, remoteJid, outcome) {
       : "no privado";
 
   infoLog(`📩 ${command} ${where} → ${outcome}`);
+  return true;
+}
+
+/**
+ * Comando que chegou velho demais: explica no Termux por que não rodou.
+ * @returns {boolean} se era um comando de mais de 1h que só entrou no resumo
+ */
+function reportStaleCommand(webMessage, remoteJid, timestamp, sentAfterStart) {
+  const ageMinutes = Math.round(messageAgeMs(timestamp) / 60_000);
+  const sentBeforeStart = !sentAfterStart && wasSentBeforeStart(timestamp);
+
+  let outcome;
+  if (sentAfterStart) {
+    outcome = `ignorado: chegou ${ageMinutes} min atrasado (o limite é ${LATE_DELIVERY_MAX_MINUTES} min)`;
+  } else if (sentBeforeStart) {
+    outcome = `ignorado: mensagem de ${ageMinutes} min atrás, de antes de o bot ligar`;
+  } else {
+    outcome = `ignorado: mensagem de ${ageMinutes} min atrás${
+      isClockReliable() ? "" : " (se você acabou de mandar, confira se a data e a hora do celular estão automáticas)"
+    }`;
+  }
+
+  // Os seus (do seu número) sempre aparecem: são os seus testes.
+  const quiet = ageMinutes >= OLD_COMMAND_DETAIL_MAX_MINUTES && !webMessage.key?.fromMe;
+  return logCommand(webMessage, remoteJid, outcome, { quiet }) && quiet;
 }
 
 // Modo de diagnóstico (npm run debug): mostra TODA mensagem que chega,
@@ -122,6 +195,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
   // ligar são moderadas, mas não viram comando.
   const isAppendBatch = type === "append";
   let skippedOld = 0;
+  let hiddenOldCommands = 0;
 
   if (!messages.length) {
     return;
@@ -171,7 +245,11 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
         learnClockOffset(timestamp);
       }
 
-      const isBacklog = isAppendBatch && wasSentBeforeStart(timestamp);
+      // Enviada antes de o bot ligar? Sabendo a hora do WhatsApp (informada ao
+      // conectar), confere toda mensagem; sem ela, só as do pacote de
+      // atrasadas (são as ao vivo que ensinam a diferença de relógio).
+      const isBacklog = (isAppendBatch || isClockReliable()) && wasSentBeforeStart(timestamp);
+      const sentAfterStart = !isBacklog && wasSentAfterStart(timestamp);
 
       // Registra o envelope (id -> autor/estado) de TODA mensagem de grupo,
       // para corroborar marcações de pagamento e impedir forja (banir inocente).
@@ -182,7 +260,12 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       // Mensagens antigas (chegaram com o bot desligado) não viram comando:
       // a moderação roda em paralelo, SEM segurar a fila. Assim, logo depois
       // de ligar, as mensagens novas não esperam atrás das acumuladas.
-      const isStale = isStaleMessage(timestamp);
+      // Quem mandou com o bot já ligado é respondido mesmo com a entrega
+      // atrasada (até 30 min).
+      const isStale = isStaleMessage(
+        timestamp,
+        sentAfterStart ? LATE_DELIVERY_MAX_MINUTES : STALE_MESSAGE_MINUTES,
+      );
 
       if (isStale || isBacklog) {
         if (webMessage?.message && !isStaleMessage(timestamp, BACKLOG_MODERATION_MAX_MINUTES)) {
@@ -190,13 +273,10 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
         }
 
         if (isStale) {
-          const ageMinutes = Math.round((Date.now() / 1000 - Number(timestamp?.toNumber?.() ?? timestamp)) / 60);
-          // (idade pelo relógio do celular; a verificação já desconta a diferença de relógio)
-          logCommand(
-            webMessage,
-            remoteJid,
-            `ignorado: mensagem de ${ageMinutes} min atrás (se você acabou de mandar, confira se a data e a hora do celular estão automáticas)`,
-          );
+          if (!sentAfterStart) skippedOld++;
+          if (reportStaleCommand(webMessage, remoteJid, timestamp, sentAfterStart)) {
+            hiddenOldCommands++;
+          }
           continue;
         }
       }
@@ -330,7 +410,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
     }
   }
 
-  if (skippedOld) {
-    infoLog(`${skippedOld} mensagem(ns) enviada(s) antes de o bot ligar foram ignoradas (não viram comando).`);
-  }
+  // Resumo das antigas (no máximo a cada 30s): durante a entrega do acúmulo,
+  // elas chegam aos poucos, uma entrega por mensagem.
+  noteOldMessages(skippedOld, hiddenOldCommands);
 }

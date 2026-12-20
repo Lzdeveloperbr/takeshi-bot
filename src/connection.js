@@ -31,7 +31,12 @@ import { PREFIX, TEMP_DIR } from "./config.js";
 import { load } from "./loader.js";
 import { badMacHandler } from "./utils/badMacHandler.js";
 import { mediaCache } from "./utils/mediaCache.js";
-import { markConnectionOpen, markDisconnected } from "./utils/messageTiming.js";
+import {
+  learnServerClock,
+  markBotStarting,
+  markConnectionOpen,
+} from "./utils/messageTiming.js";
+import { createOfflineCatchUp, readOfflineCount } from "./utils/offlineCatchUp.js";
 import { createReceptionWatchdog } from "./utils/receptionWatchdog.js";
 import { onBaileysLog } from "./utils/sessionRepair.js";
 import { onlyNumbers, question } from "./utils/index.js";
@@ -429,6 +434,8 @@ const isIgnoredJid = (jid) =>
  *    bot por um tempo, reconecta para destravar.
  * 3. No modo debug, mostra cada mensagem no momento em que chega do WhatsApp
  *    (antes da biblioteca). Assim dá para saber onde ela se perde.
+ * 4. Aprende a hora do WhatsApp ao conectar (o relógio do celular pode estar
+ *    errado) e acompanha a entrega das mensagens acumuladas.
  */
 export function attachReceptionGuards(socket, watchdog = receptionWatchdog) {
   const ws = socket?.ws;
@@ -436,6 +443,11 @@ export function attachReceptionGuards(socket, watchdog = receptionWatchdog) {
   if (!ws || typeof ws.on !== "function") {
     return;
   }
+
+  // Hora do servidor do WhatsApp, informada ao conectar.
+  ws.on("CB:success", (node) => learnServerClock(node?.attrs?.t));
+
+  const offlineCatchUp = attachOfflineCatchUp(socket, ws);
 
   if (
     typeof ws.listenerCount === "function" &&
@@ -491,8 +503,72 @@ export function attachReceptionGuards(socket, watchdog = receptionWatchdog) {
   socket.ev.on("connection.update", ({ connection }) => {
     if (connection === "close") {
       clearInterval(timer);
+      offlineCatchUp.stop();
     }
   });
+}
+
+const CATCH_UP_TICK_MS = 1_000;
+
+/**
+ * Mensagens acumuladas (de quando o bot estava desligado): o WhatsApp entrega
+ * tudo isso ANTES das mensagens novas. Mostra o andamento no Termux e, se a
+ * entrega parar no meio, pede o próximo lote. Veja utils/offlineCatchUp.js.
+ */
+function attachOfflineCatchUp(socket, ws) {
+  const catchUp = createOfflineCatchUp({
+    requestBatch: () => {
+      if (typeof socket.sendNode !== "function") return;
+
+      Promise.resolve(
+        socket.sendNode({
+          tag: "ib",
+          attrs: {},
+          content: [{ tag: "offline_batch", attrs: { count: "100" } }],
+        }),
+      ).catch(() => {});
+    },
+    log: infoLog,
+  });
+
+  let interval = null;
+  const stopTicking = () => {
+    clearInterval(interval);
+    interval = null;
+  };
+  const stop = () => {
+    catchUp.onClose();
+    stopTicking();
+  };
+
+  ws.on("CB:ib,,offline_preview", (node) => {
+    if (DEBUG) {
+      infoLog(`📥 [debug] mensagens acumuladas a receber: ${readOfflineCount(node, "offline_preview") || "?"}`);
+    }
+
+    catchUp.onPreview(node);
+    stopTicking();
+    interval = setInterval(() => {
+      catchUp.tick();
+      if (!catchUp.isActive()) stopTicking();
+    }, CATCH_UP_TICK_MS);
+    interval.unref?.();
+  });
+
+  ws.on("frame", (frame) => catchUp.onFrame(frame));
+
+  ws.on("CB:ib,,offline", (node) => {
+    if (DEBUG) {
+      infoLog(`📥 [debug] fim das mensagens acumuladas: ${readOfflineCount(node, "offline") || 0}`);
+    }
+
+    catchUp.onDone(node);
+    stopTicking();
+  });
+
+  ws.on("close", stop);
+
+  return { stop, catchUp };
 }
 
 function formatPairingCode(code) {
@@ -519,6 +595,10 @@ export async function connect() {
     "auth",
     "baileys",
   );
+
+  // A partir de agora, o que for mandado vira comando (o que foi mandado
+  // antes, com o bot desligado, não). Só a 1ª vez conta.
+  markBotStarting();
 
   const { state, saveCreds } = await useMultiFileAuthState(baileysFolder);
 
@@ -590,8 +670,6 @@ export async function connect() {
     const { connection, lastDisconnect } = update;
 
     if (connection === "close") {
-      markDisconnected();
-
       const error = lastDisconnect?.error;
       const statusCode = error?.output?.statusCode;
 

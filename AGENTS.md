@@ -240,10 +240,11 @@ Project-level scripts:
 
 - `npm start`
 - `npm run diagnostico` → `scripts/diagnose.mjs`: config, clock, auth files, duplicate
-  processes, tools, database and a summary of `assets/temp/wa-logs.txt`
+  processes, tools, database, whether the Baileys patches are applied, and a summary of
+  `assets/temp/wa-logs.txt` (real decrypt failures only)
 - `npm run debug` → starts with `BOT_DEBUG=1`: logs every raw message stanza as it arrives
-  from WhatsApp ("📥 chegou do WhatsApp", before Baileys), every `messages.upsert` (before
-  any bot filter) and Baileys warnings/errors on screen
+  from WhatsApp ("📥 chegou do WhatsApp", before Baileys), the offline catch-up start/end
+  counts, every `messages.upsert` (before any bot filter) and Baileys warnings/errors on screen
 - `npm run start:24h` → `scripts/start-24h.sh`, restarts the bot when it exits (hosts without systemd)
 - `scripts/install-vps.sh` → one-command VPS install (clone/update keeping config.js and
   database/, asks bot name and OWNER_LID, pairs, then runs setup-vps.sh)
@@ -255,9 +256,9 @@ Project-level scripts:
 
 ## BAILEYS_PATCHES
 
-`node_modules/baileys` and `node_modules/libsignal` are intentionally committed to git
-(see the negated entries in `.gitignore`), because the project ships local changes to
-the baileys build output.
+`node_modules/` is not committed (see `.gitignore`). The project ships local changes to
+the Baileys build output through `scripts/patch-baileys.mjs`, which `postinstall` reapplies
+on every `npm install`.
 
 Patched files, all marked with `// Alterado por: Dev Gui` on the first line:
 
@@ -267,6 +268,7 @@ Patched files, all marked with `// Alterado por: Dev Gui` on the first line:
 | `lib/Utils/messages.js` | Builds `interactiveMessage` from `buttons`, `interactiveButtons`, `cards` and `sections`, plus the legacy `buttonsMessage` / `listMessage` fallbacks. |
 | `lib/Types/Message.d.ts` | Type declarations for the options above. Types only, no runtime effect. |
 | `lib/Socket/messages-recv.js` | Receive-side fixes (optional, see below): acks WhatsApp's `<status>` stanzas when the installed Baileys lacks the `CB:status` handler (added upstream in 7.0.1), and runs the `server_sync` app-state resync in the background so the notification ack is not held. |
+| `lib/Socket/socket.js` | Receive-side fix (optional, sentinel `requestOfflineBatch`): requests EVERY `offline_batch` of the offline catch-up, not only the first. The server delivers the backlog one batch of 100 per request and holds the rest, live messages included, until asked again, so Baileys ≤7.1 went deaf after a backlog of more than 100 stanzas. Ported from Baileys 7.2 (next request 100ms after the last stanza with an `offline` attribute; stops on `CB:ib,,offline` or close). |
 
 The receive-side patches are optional: when their anchor is missing (a Baileys version that
 already changed that code) the script prints a warning and continues instead of failing the
@@ -277,6 +279,26 @@ adds a fallback ack when `socket.ws` has no `CB:status` listener, and a receptio
 `messages.upsert` follows for 2 minutes (at least 3 pending, at most once per 10 minutes).
 Baileys is pinned to an exact version (`7.0.2`); 7.1+ changed the anchored send code and
 needs the patches ported before bumping.
+
+Runtime reception rules (keep them when refactoring):
+
+- Offline catch-up: `attachReceptionGuards()` also wires `src/utils/offlineCatchUp.js`. It
+  shows the backlog delivery progress in Termux (big backlog or slower than 5s) and, if no
+  offline stanza arrives for 5s during the catch-up, sends one more `offline_batch` through
+  `socket.sendNode` (safety net if the patch is missing; gives up after 12 silent tries).
+- Message timing (`src/utils/messageTiming.js`): the start cutoff is set once, when
+  `connect()` first runs (`markBotStarting`), and never moves on reconnects. The server
+  clock comes from the `t` attribute of `CB:success` (`learnServerClock`); once known,
+  every message is checked against the cutoff, whatever the upsert type. Messages sent
+  before the start never become commands. Messages sent after it are executed even when
+  delivered late (the catch-up holds them), up to 30 minutes; otherwise the 5-minute stale
+  rule applies. Stale commands older than 1 hour from other people only go into a periodic
+  summary line instead of one log line each.
+- Session repair (`src/utils/sessionRepair.js`): only `pkmsg`/`msg` failures (for example
+  Bad MAC) count toward deleting a contact's 1:1 session files. Duplicates ("Key used
+  already or never filled", "old counter") and group sender-key failures (`skmsg`, "No
+  session found to decrypt message") are ignored: Baileys already handles them, and
+  deleting a healthy session only made things worse.
 
 The single source of truth is `scripts/patch-baileys.mjs`. It contains the Baileys
 compatibility edits directly, following the same self-contained pattern used by
