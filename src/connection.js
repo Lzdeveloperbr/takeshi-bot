@@ -32,6 +32,7 @@ import { load } from "./loader.js";
 import { badMacHandler } from "./utils/badMacHandler.js";
 import { mediaCache } from "./utils/mediaCache.js";
 import { markConnectionOpen, markDisconnected } from "./utils/messageTiming.js";
+import { createReceptionWatchdog } from "./utils/receptionWatchdog.js";
 import { onBaileysLog } from "./utils/sessionRepair.js";
 import { onlyNumbers, question } from "./utils/index.js";
 import {
@@ -51,6 +52,20 @@ if (!fs.existsSync(TEMP_DIR)) {
 
 // Números do próprio bot (para reconhecer falhas nas mensagens dele mesmo).
 let ownJids = [];
+
+const DEBUG = process.env.BOT_DEBUG === "1";
+
+/** Versão da biblioteca do WhatsApp (Baileys) instalada, para os registros. */
+function readBaileysVersion() {
+  try {
+    const file = path.resolve(__dirname, "..", "node_modules", "baileys", "package.json");
+    return JSON.parse(fs.readFileSync(file, "utf8")).version || "?";
+  } catch {
+    return "?";
+  }
+}
+
+export const BAILEYS_VERSION = readBaileysVersion();
 
 const logger = pino(
   {
@@ -108,6 +123,7 @@ const groupMetadataInFlight = new Map();
 // Pré-carregamento de todos os grupos (ao conectar) em andamento.
 let warmingPromise = null;
 const WARM_WAIT_MS = 10_000;
+const WARM_TIMEOUT_MS = 45_000;
 const GROUP_QUERY_TIMEOUT_MS = 15_000;
 
 function storeGroupMetadata(jid, metadata) {
@@ -220,7 +236,14 @@ export async function warmGroupMetadataCache(socket) {
   const started = Date.now();
 
   warmingPromise = (async () => {
-    const groups = await socket.groupFetchAllParticipating();
+    // Prazo próprio: se a consulta travar, os comandos de grupo não ficam
+    // esperando o pré-carregamento para sempre.
+    const groups = await Promise.race([
+      socket.groupFetchAllParticipating(),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("o WhatsApp demorou para responder")), WARM_TIMEOUT_MS).unref?.(),
+      ),
+    ]);
 
     for (const [jid, metadata] of Object.entries(groups || {})) {
       storeGroupMetadata(jid, metadata);
@@ -342,6 +365,89 @@ function attachGroupMetadataCache(socket) {
   });
 }
 
+// Uma só instância para todas as conexões: o intervalo mínimo entre
+// reconexões feitas pelo vigia continua valendo depois de reconectar.
+const receptionWatchdog = createReceptionWatchdog();
+const WATCHDOG_CHECK_MS = 15_000;
+
+const isIgnoredJid = (jid) =>
+  isJidBroadcast(jid) || isJidStatusBroadcast(jid) || isJidNewsletter(jid);
+
+/**
+ * Proteções da RECEPÇÃO de mensagens:
+ * 1. Baileys antigo (antes da 7.0.1) não confirma os <status> que o WhatsApp
+ *    manda. Sem essa confirmação, o servidor para de entregar TODAS as
+ *    mensagens e o bot fica surdo. Aqui a confirmação é garantida.
+ * 2. Vigia: se as mensagens chegam do WhatsApp, mas não viram evento para o
+ *    bot por um tempo, reconecta para destravar.
+ * 3. No modo debug, mostra cada mensagem no momento em que chega do WhatsApp
+ *    (antes da biblioteca). Assim dá para saber onde ela se perde.
+ */
+export function attachReceptionGuards(socket, watchdog = receptionWatchdog) {
+  const ws = socket?.ws;
+
+  if (!ws || typeof ws.on !== "function") {
+    return;
+  }
+
+  if (
+    typeof ws.listenerCount === "function" &&
+    ws.listenerCount("CB:status") === 0 &&
+    typeof socket.sendMessageAck === "function"
+  ) {
+    ws.on("CB:status", (node) => {
+      socket.sendMessageAck(node).catch(() => {});
+    });
+  }
+
+  // Conexão nova: começa a contagem do zero.
+  watchdog.onDelivered();
+
+  ws.on("CB:message", (node) => {
+    const attrs = node?.attrs || {};
+
+    if (DEBUG) {
+      const author = attrs.participant ? `${attrs.participant} no ${attrs.from}` : attrs.from;
+      infoLog(`📥 [debug] chegou do WhatsApp: mensagem de ${author}${attrs.offline ? " (atrasada)" : ""}`);
+    }
+
+    // As atrasadas são processadas em fila na conexão; não contam aqui.
+    if (attrs.offline || !attrs.from || isIgnoredJid(attrs.from)) {
+      return;
+    }
+
+    watchdog.onIncoming();
+  });
+
+  if (DEBUG) {
+    ws.on("CB:status", (node) => {
+      infoLog(`📥 [debug] chegou do WhatsApp: status de ${node?.attrs?.from || "?"}`);
+    });
+  }
+
+  socket.ev.on("messages.upsert", () => watchdog.onDelivered());
+
+  const timer = setInterval(() => {
+    if (!watchdog.shouldRecover()) {
+      return;
+    }
+
+    warningLog(
+      "⚠️ As mensagens estão chegando do WhatsApp, mas não estão sendo entregues ao bot. Reconectando para destravar...",
+    );
+
+    Promise.resolve(socket.end(new Error("Recepção de mensagens travada"))).catch(() => {});
+  }, WATCHDOG_CHECK_MS);
+
+  timer.unref?.();
+
+  socket.ev.on("connection.update", ({ connection }) => {
+    if (connection === "close") {
+      clearInterval(timer);
+    }
+  });
+}
+
 function formatPairingCode(code) {
   if (!code) return code;
 
@@ -349,7 +455,12 @@ function formatPairingCode(code) {
 }
 
 function clearScreenWithBanner() {
-  console.clear();
+  // No modo debug a tela não é apagada: assim dá para ver (e tirar print de)
+  // tudo o que aconteceu desde o início.
+  if (!DEBUG) {
+    console.clear();
+  }
+
   bannerLog();
 }
 
@@ -372,7 +483,10 @@ export async function connect() {
   const socket = makeWASocket({
     version,
     logger,
-    defaultQueryTimeoutMs: undefined,
+    // Prazo máximo de cada consulta ao WhatsApp. Sem prazo, uma consulta sem
+    // resposta travava para sempre o que dependia dela (inclusive a fila de
+    // avisos do WhatsApp, que segura a entrega das mensagens).
+    defaultQueryTimeoutMs: 60_000,
     // Espera após pedir o reenvio de uma mensagem que não deu para ler.
     // Ela trava a fila de TODAS as mensagens recebidas, então fica no padrão
     // do Baileys (250ms). Com 5000ms, cada falha congelava o bot por 5s.
@@ -401,6 +515,7 @@ export async function connect() {
 
   attachGroupMetadataCache(socket);
   attachResilientSend(socket);
+  attachReceptionGuards(socket);
   socketRef.current = socket;
 
   if (!socket.authState.creds.registered) {
@@ -483,6 +598,11 @@ export async function connect() {
             break;
           case DisconnectReason.connectionReplaced:
             warningLog("Conexão substituída!");
+            warningLog(
+              "Outra cópia do bot entrou com esta mesma conexão (ex.: ligado no Termux e numa VPS ao mesmo tempo, ou dois \"npm start\"). Deixe só UMA ligada, senão uma derruba a outra e as mensagens se perdem.",
+            );
+            // Espera mais para reconectar, para não ficar uma derrubando a outra.
+            reconnectAttempts = Math.max(reconnectAttempts, 5);
             break;
           case DisconnectReason.multideviceMismatch:
             warningLog("Dispositivo incompatível!");
@@ -513,6 +633,7 @@ export async function connect() {
       successLog("✅ Bot iniciado com sucesso!");
       successLog("Fui conectado com sucesso!");
       infoLog("Versão do WhatsApp Web: " + version.join("."));
+      infoLog(`Biblioteca do WhatsApp (Baileys): ${BAILEYS_VERSION}`);
       successLog(
         `✅ Estou pronto para uso! 
 Mande ${PREFIX}menu no WhatsApp para ver os comandos.

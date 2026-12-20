@@ -241,8 +241,9 @@ Project-level scripts:
 - `npm start`
 - `npm run diagnostico` → `scripts/diagnose.mjs`: config, clock, auth files, duplicate
   processes, tools, database and a summary of `assets/temp/wa-logs.txt`
-- `npm run debug` → starts with `BOT_DEBUG=1`: logs every incoming message (before any
-  filter) and Baileys warnings/errors on screen
+- `npm run debug` → starts with `BOT_DEBUG=1`: logs every raw message stanza as it arrives
+  from WhatsApp ("📥 chegou do WhatsApp", before Baileys), every `messages.upsert` (before
+  any bot filter) and Baileys warnings/errors on screen
 - `npm run start:24h` → `scripts/start-24h.sh`, restarts the bot when it exits (hosts without systemd)
 - `scripts/install-vps.sh` → one-command VPS install (clone/update keeping config.js and
   database/, asks bot name and OWNER_LID, pairs, then runs setup-vps.sh)
@@ -265,6 +266,17 @@ Patched files, all marked with `// Alterado por: Dev Gui` on the first line:
 | `lib/Socket/messages-send.js` | Adds the `biz` / `native_flow` binary nodes and normalizes `listMessage.listType`, without which WhatsApp silently drops buttons and lists. |
 | `lib/Utils/messages.js` | Builds `interactiveMessage` from `buttons`, `interactiveButtons`, `cards` and `sections`, plus the legacy `buttonsMessage` / `listMessage` fallbacks. |
 | `lib/Types/Message.d.ts` | Type declarations for the options above. Types only, no runtime effect. |
+| `lib/Socket/messages-recv.js` | Receive-side fixes (optional, see below): acks WhatsApp's `<status>` stanzas when the installed Baileys lacks the `CB:status` handler (added upstream in 7.0.1), and runs the `server_sync` app-state resync in the background so the notification ack is not held. |
+
+The receive-side patches are optional: when their anchor is missing (a Baileys version that
+already changed that code) the script prints a warning and continues instead of failing the
+postinstall. Without the `<status>` ack WhatsApp stops delivering every message to the bot
+(connected but deaf), so `src/connection.js` also checks at runtime: `attachReceptionGuards()`
+adds a fallback ack when `socket.ws` has no `CB:status` listener, and a reception watchdog
+(`src/utils/receptionWatchdog.js`) reconnects when live message stanzas arrive but no
+`messages.upsert` follows for 2 minutes (at least 3 pending, at most once per 10 minutes).
+Baileys is pinned to an exact version (`7.0.2`); 7.1+ changed the anchored send code and
+needs the patches ported before bumping.
 
 The single source of truth is `scripts/patch-baileys.mjs`. It contains the Baileys
 compatibility edits directly, following the same self-contained pattern used by
@@ -289,7 +301,7 @@ Rules:
 
 `src/services/audioSticker.js` sends WhatsApp's native sound stickers
 (`Message.audioStickerMessage` = field 134, a `FutureProofMessage` wrapping a
-`stickerMessage` whose `audioMessage` is field 26). Baileys rc14 does not know these
+`stickerMessage` whose `audioMessage` is field 26). Baileys 7.0.x does not know these
 fields, so `installAudioStickerProto()` wraps `proto.Message.encode` and
 `proto.Message.StickerMessage.encode` at runtime instead of patching node_modules.
 The message is sent with `socket.relayMessage` because `generateWAMessageFromContent`

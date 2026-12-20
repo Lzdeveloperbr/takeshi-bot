@@ -53,9 +53,27 @@ title("Versões");
 const pkg = readJson(path.join(root, "package.json"));
 info(`Bot: ${pkg?.version}`);
 info(`Node: ${process.version}`);
-info(`Baileys: ${readJson(path.join(root, "node_modules", "baileys", "package.json"))?.version || "NÃO INSTALADO"}`);
+const baileysVersion = readJson(path.join(root, "node_modules", "baileys", "package.json"))?.version;
+info(`Baileys: ${baileysVersion || "NÃO INSTALADO"}`);
 if (!fs.existsSync(path.join(root, "node_modules", "baileys"))) {
   warn("As dependências não estão instaladas.", "Rode: npm install");
+} else if (baileysVersion && baileysVersion !== pkg?.dependencies?.baileys) {
+  // Ex.: 7.0.0-rc14 não confirma os <status> do WhatsApp e o servidor para
+  // de entregar as mensagens (o bot fica conectado, mas não responde nada).
+  warn(
+    `A biblioteca do WhatsApp está na versão ${baileysVersion}, mas o bot precisa da ${pkg?.dependencies?.baileys}.`,
+    "Rode: npm install",
+  );
+} else if (baileysVersion) {
+  ok("Biblioteca do WhatsApp na versão certa");
+}
+
+const receiveFile = path.join(root, "node_modules", "baileys", "lib", "Socket", "messages-recv.js");
+if (fs.existsSync(receiveFile) && !fs.readFileSync(receiveFile, "utf8").includes("CB:status")) {
+  warn(
+    "A biblioteca do WhatsApp não confirma os status dos contatos: o WhatsApp para de entregar as mensagens.",
+    "Rode: npm install",
+  );
 }
 
 // 2. Configuração
