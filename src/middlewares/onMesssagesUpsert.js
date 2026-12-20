@@ -41,6 +41,11 @@ let backgroundModeration = Promise.resolve();
 let backgroundPending = 0;
 const MAX_BACKGROUND_PENDING = 500;
 
+// Só as atrasadas recentes são moderadas (ex.: enviadas durante um reinício).
+// Depois de muito tempo desligado, apagar centenas de mensagens antigas de uma
+// vez faria o WhatsApp bloquear o bot por excesso de pedidos.
+const BACKLOG_MODERATION_MAX_MINUTES = 15;
+
 function moderateInBackground(socket, webMessage) {
   if (backgroundPending >= MAX_BACKGROUND_PENDING) return;
 
@@ -180,7 +185,7 @@ export async function onMessagesUpsert({ socket, messages, type, startProcess })
       const isStale = isStaleMessage(timestamp);
 
       if (isStale || isBacklog) {
-        if (webMessage?.message) {
+        if (webMessage?.message && !isStaleMessage(timestamp, BACKLOG_MODERATION_MAX_MINUTES)) {
           moderateInBackground(socket, webMessage);
         }
 

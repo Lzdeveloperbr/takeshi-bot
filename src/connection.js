@@ -126,9 +126,24 @@ const WARM_WAIT_MS = 10_000;
 const WARM_TIMEOUT_MS = 45_000;
 const GROUP_QUERY_TIMEOUT_MS = 15_000;
 
+// Grupos em que o bot não tem acesso (saiu, foi removido ou o grupo acabou):
+// o WhatsApp responde "forbidden". Não consulta de novo por um tempo, senão
+// CADA mensagem desse grupo vira uma consulta com erro (e risco de bloqueio).
+const inaccessibleGroups = new Map();
+const INACCESSIBLE_GROUP_TTL_MS = 10 * 60_000;
+
+/** Erro de "sem acesso ao grupo" (não adianta tentar de novo logo em seguida). */
+export function isNoGroupAccessError(error) {
+  return (
+    /forbidden|item-not-found|not-authorized/i.test(error?.message || "") ||
+    [401, 403, 404].includes(Number(error?.data))
+  );
+}
+
 function storeGroupMetadata(jid, metadata) {
   groupMetadataCache.set(jid, metadata);
   lastKnownGroupMetadata.set(jid, metadata);
+  inaccessibleGroups.delete(jid);
 }
 
 /**
@@ -139,6 +154,15 @@ function storeGroupMetadata(jid, metadata) {
 export async function getGroupMetadataSmart(jid, fetchFromWhatsApp, timeoutMs = GROUP_QUERY_TIMEOUT_MS) {
   const cached = groupMetadataCache.get(jid);
   if (cached) return cached;
+
+  const noAccess = inaccessibleGroups.get(jid);
+  if (noAccess) {
+    if (Date.now() - noAccess.at < INACCESSIBLE_GROUP_TTL_MS) {
+      throw noAccess.error;
+    }
+
+    inaccessibleGroups.delete(jid);
+  }
 
   if (warmingPromise) {
     await Promise.race([
@@ -167,6 +191,16 @@ export async function getGroupMetadataSmart(jid, fetchFromWhatsApp, timeoutMs = 
       storeGroupMetadata(jid, metadata);
       return metadata;
     } catch (error) {
+      // Sem acesso: os dados antigos não valem mais (o bot não está lá).
+      if (isNoGroupAccessError(error)) {
+        lastKnownGroupMetadata.delete(jid);
+        inaccessibleGroups.set(jid, { at: Date.now(), error });
+        if (inaccessibleGroups.size > 1_000) {
+          inaccessibleGroups.delete(inaccessibleGroups.keys().next().value);
+        }
+        throw error;
+      }
+
       const stale = lastKnownGroupMetadata.get(jid);
       if (stale) return stale;
       throw error;
@@ -311,6 +345,8 @@ export function attachResilientSend(socket) {
 export function invalidateGroupMetadata(jid) {
   if (jid) {
     groupMetadataCache.del(jid);
+    // Algo mudou no grupo (ex.: o bot foi adicionado de volta): consulta de novo.
+    inaccessibleGroups.delete(jid);
   }
 }
 
@@ -362,6 +398,100 @@ function attachGroupMetadataCache(socket) {
 
   socket.ev.on("group-participants.update", (update) => {
     invalidateGroupMetadata(update?.id);
+  });
+
+  // O bot entrou num grupo novo (ou foi adicionado de volta).
+  socket.ev.on("groups.upsert", (groups) => {
+    for (const group of groups || []) {
+      if (group?.id && Array.isArray(group.participants)) {
+        storeGroupMetadata(group.id, group);
+      } else {
+        invalidateGroupMetadata(group?.id);
+      }
+    }
+  });
+}
+
+// Uma só instância para todas as conexões: o intervalo mínimo entre
+// reconexões feitas pelo vigia continua valendo depois de reconectar.
+const receptionWatchdog = createReceptionWatchdog();
+const WATCHDOG_CHECK_MS = 15_000;
+
+const isIgnoredJid = (jid) =>
+  isJidBroadcast(jid) || isJidStatusBroadcast(jid) || isJidNewsletter(jid);
+
+/**
+ * Proteções da RECEPÇÃO de mensagens:
+ * 1. Baileys antigo (antes da 7.0.1) não confirma os <status> que o WhatsApp
+ *    manda. Sem essa confirmação, o servidor para de entregar TODAS as
+ *    mensagens e o bot fica surdo. Aqui a confirmação é garantida.
+ * 2. Vigia: se as mensagens chegam do WhatsApp, mas não viram evento para o
+ *    bot por um tempo, reconecta para destravar.
+ * 3. No modo debug, mostra cada mensagem no momento em que chega do WhatsApp
+ *    (antes da biblioteca). Assim dá para saber onde ela se perde.
+ */
+export function attachReceptionGuards(socket, watchdog = receptionWatchdog) {
+  const ws = socket?.ws;
+
+  if (!ws || typeof ws.on !== "function") {
+    return;
+  }
+
+  if (
+    typeof ws.listenerCount === "function" &&
+    ws.listenerCount("CB:status") === 0 &&
+    typeof socket.sendMessageAck === "function"
+  ) {
+    ws.on("CB:status", (node) => {
+      socket.sendMessageAck(node).catch(() => {});
+    });
+  }
+
+  // Conexão nova: começa a contagem do zero.
+  watchdog.onDelivered();
+
+  ws.on("CB:message", (node) => {
+    const attrs = node?.attrs || {};
+
+    if (DEBUG) {
+      const author = attrs.participant ? `${attrs.participant} no ${attrs.from}` : attrs.from;
+      infoLog(`📥 [debug] chegou do WhatsApp: mensagem de ${author}${attrs.offline ? " (atrasada)" : ""}`);
+    }
+
+    // As atrasadas são processadas em fila na conexão; não contam aqui.
+    if (attrs.offline || !attrs.from || isIgnoredJid(attrs.from)) {
+      return;
+    }
+
+    watchdog.onIncoming();
+  });
+
+  if (DEBUG) {
+    ws.on("CB:status", (node) => {
+      infoLog(`📥 [debug] chegou do WhatsApp: status de ${node?.attrs?.from || "?"}`);
+    });
+  }
+
+  socket.ev.on("messages.upsert", () => watchdog.onDelivered());
+
+  const timer = setInterval(() => {
+    if (!watchdog.shouldRecover()) {
+      return;
+    }
+
+    warningLog(
+      "⚠️ As mensagens estão chegando do WhatsApp, mas não estão sendo entregues ao bot. Reconectando para destravar...",
+    );
+
+    Promise.resolve(socket.end(new Error("Recepção de mensagens travada"))).catch(() => {});
+  }, WATCHDOG_CHECK_MS);
+
+  timer.unref?.();
+
+  socket.ev.on("connection.update", ({ connection }) => {
+    if (connection === "close") {
+      clearInterval(timer);
+    }
   });
 }
 

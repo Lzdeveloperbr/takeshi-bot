@@ -68,6 +68,31 @@ describe("conserto de sessões", () => {
     assert.strictEqual(onBaileysLog({ msg: "outra coisa" }, own), null);
   });
 
+  it("em grupo, conta as falhas por PESSOA (não pelo grupo) e mostra quem foi", () => {
+    const group = "120363271613159401@g.us";
+    const entry = (author) => ({
+      msg: "failed to decrypt message",
+      key: { remoteJid: group, participant: author, fromMe: false },
+      sender: group,
+      author,
+    });
+
+    const lines = [];
+    const original = console.log;
+    console.log = (...args) => lines.push(args.join(" "));
+
+    try {
+      // Duas pessoas diferentes no mesmo grupo: cada uma tem 1 falha só.
+      assert.strictEqual(onBaileysLog(entry("111111111111111:3@lid")), "logged");
+      assert.strictEqual(onBaileysLog(entry("222222222222222@lid")), "logged");
+    } finally {
+      console.log = original;
+    }
+
+    assert.ok(lines.some((line) => line.includes("de 111111111111111 no grupo 120363271613159401")), lines.join("\n"));
+    assert.ok(lines.some((line) => line.includes("de 222222222222222 no grupo 120363271613159401")), lines.join("\n"));
+  });
+
   it("reconhece o aviso de mensagem não lida", () => {
     assert.strictEqual(isDecryptFailure({ messageStubType: 2 }), true);
     assert.strictEqual(isDecryptFailure({ messageStubType: 2, message: { conversation: "oi" } }), false);
