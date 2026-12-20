@@ -6,6 +6,14 @@
  * consegue ler nem responder. Se isso se repete com a mesma pessoa
  * (inclusive você mesmo, no chat consigo), o bot apaga só a sessão dela:
  * o WhatsApp cria uma nova e reenvia a mensagem.
+ *
+ * Só conta falhas da sessão com a PESSOA (mensagens "pkmsg"/"msg", como o
+ * "Bad MAC"). Não contam:
+ * - mensagem repetida ("Key used already..."): o WhatsApp reenviou algo que o
+ *   bot já tinha lido; não é defeito;
+ * - chave do GRUPO ("skmsg", "No session found to decrypt message"): o
+ *   próprio Baileys pede o reenvio, e apagar a sessão da pessoa não ajuda.
+ * Antes, essas falhas comuns apagavam sessões boas (inclusive a sua).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -85,23 +93,48 @@ export function registerDecryptFailure({ senderJids, isSelf, group }, { now = Da
     failures.delete(key);
 
     const removed = deleteSessionsFor(jids, authFolder);
-    infoLog(
-      `🔧 Renovei a conexão segura com ${isSelf ? "o seu próprio número" : key} (${removed} arquivo(s)). Mande a mensagem de novo em alguns segundos.`,
-    );
+    // Sem arquivo para apagar, não há o que renovar: o pedido de reenvio do
+    // próprio Baileys cria a sessão nova.
+    if (removed) {
+      infoLog(
+        `🔧 Renovei a conexão segura com ${isSelf ? "o seu próprio número" : key} (${removed} arquivo(s)). Mande a mensagem de novo em alguns segundos.`,
+      );
+    }
     return "repaired";
   }
 
   return "logged";
 }
 
+// Mensagem repetida (o bot já tinha lido antes; ex.: desligou antes de
+// confirmar o recebimento). Não é defeito.
+const DUPLICATE_ERROR = /key used already|never filled|old counter/i;
+// Chave do grupo (sender key): o Baileys pede o reenvio sozinho.
+const GROUP_KEY_ERROR = /senderkey|no session found to decrypt message|no sender message key/i;
+
 /**
- * Lê os registros internos do Baileys: mensagens com "Key used already or
- * never filled" são descartadas por ele sem chegar ao bot, então este é o
- * único lugar onde dá para perceber a falha.
+ * Tipo da falha de leitura:
+ * - "duplicate": mensagem repetida, nada a fazer;
+ * - "group-key": chave do grupo, o Baileys já pede o reenvio;
+ * - "session": a sessão com a pessoa está com defeito (pode ser consertada).
+ */
+export function classifyDecryptFailure(entry) {
+  const reason = String(entry?.err?.message ?? entry?.err ?? "");
+
+  if (DUPLICATE_ERROR.test(reason)) return "duplicate";
+  if (entry?.messageType === "skmsg" || GROUP_KEY_ERROR.test(reason)) return "group-key";
+  return "session";
+}
+
+/**
+ * Lê os registros internos do Baileys: algumas mensagens que ele não consegue
+ * ler são descartadas sem chegar ao bot, então este é o único lugar onde dá
+ * para perceber a falha.
  */
 export function onBaileysLog(entry, ownJids = []) {
   if (!entry || typeof entry !== "object") return null;
   if (entry.msg !== "failed to decrypt message") return null;
+  if (classifyDecryptFailure(entry) !== "session") return "ignored";
 
   const isSelf = !!entry.key?.fromMe;
   const chat = entry.key?.remoteJid || entry.sender;

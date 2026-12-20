@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import {
+  classifyDecryptFailure,
   deleteSessionsFor,
   isDecryptFailure,
   onBaileysLog,
@@ -91,6 +92,46 @@ describe("conserto de sessões", () => {
 
     assert.ok(lines.some((line) => line.includes("de 111111111111111 no grupo 120363271613159401")), lines.join("\n"));
     assert.ok(lines.some((line) => line.includes("de 222222222222222 no grupo 120363271613159401")), lines.join("\n"));
+  });
+
+  it("mensagem repetida e chave de grupo não apagam sessões boas (nem a sua)", () => {
+    // Número que não existe na pasta real: nada pode ser apagado aqui.
+    const own = ["5500000000001:12@s.whatsapp.net"];
+    const duplicate = {
+      msg: "failed to decrypt message",
+      key: { fromMe: true },
+      messageType: "msg",
+      err: new Error("Key used already or never filled"),
+    };
+    const groupKey = {
+      msg: "failed to decrypt message",
+      key: { remoteJid: "120363000000000001@g.us", participant: "111111111111111@lid", fromMe: false },
+      sender: "120363000000000001@g.us",
+      author: "111111111111111@lid",
+      messageType: "skmsg",
+      err: new Error("No session found to decrypt message"),
+    };
+
+    for (let i = 0; i < 5; i++) {
+      assert.strictEqual(onBaileysLog(duplicate, own), "ignored");
+      assert.strictEqual(onBaileysLog(groupKey, own), "ignored");
+    }
+
+    // Defeito de verdade na sessão com você continua sendo consertado.
+    const badMac = { msg: "failed to decrypt message", key: { fromMe: true }, messageType: "pkmsg", err: new Error("Bad MAC") };
+    assert.strictEqual(onBaileysLog(badMac, own), "logged");
+    assert.strictEqual(onBaileysLog(badMac, own), "repaired");
+  });
+
+  it("classifica as falhas de leitura", () => {
+    assert.strictEqual(classifyDecryptFailure({ messageType: "msg", err: new Error("Key used already or never filled") }), "duplicate");
+    assert.strictEqual(classifyDecryptFailure({ messageType: "skmsg", err: new Error("Received message with old counter: 5, 3") }), "duplicate");
+    assert.strictEqual(classifyDecryptFailure({ messageType: "skmsg", err: new Error("qualquer coisa") }), "group-key");
+    assert.strictEqual(classifyDecryptFailure({ err: new Error("No SenderKeyRecord found for decryption") }), "group-key");
+    assert.strictEqual(classifyDecryptFailure({ messageType: "pkmsg", err: new Error("Bad MAC") }), "session");
+    assert.strictEqual(classifyDecryptFailure({ messageType: "msg", err: new Error("No matching sessions found for message") }), "session");
+    // Registro sem detalhes (Baileys antiga): conta como antes.
+    assert.strictEqual(classifyDecryptFailure({}), "session");
   });
 
   it("reconhece o aviso de mensagem não lida", () => {

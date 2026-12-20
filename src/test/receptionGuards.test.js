@@ -142,8 +142,112 @@ describe("proteções da recepção no socket", () => {
   });
 });
 
+// Trecho original da Baileys 7.0.x: pede só UM lote das mensagens acumuladas.
+const ORIGINAL_OFFLINE_PREVIEW = `    ws.on('CB:ib,,offline_preview', async (node) => {
+        logger.info('offline preview received', JSON.stringify(node));
+        await sendNode({
+            tag: 'ib',
+            attrs: {},
+            content: [{ tag: 'offline_batch', attrs: { count: '100' } }]
+        });
+    });`;
+
+/** O trecho que o patch coloca no socket.js (para rodar num teste). */
+function patchedOfflineBlock(contents) {
+  const start = contents.indexOf("    // Alterado (Scarlett Bot): o servidor entrega as mensagens acumuladas");
+  const endMarker = "        await requestOfflineBatch();\n    });";
+  const end = contents.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, "trecho do patch das mensagens acumuladas não encontrado");
+  return contents.slice(start, end + endMarker.length);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 describe("patch da Baileys (recepção)", () => {
   const recvFile = path.join(root, "node_modules", "baileys", "lib", "Socket", "messages-recv.js");
+  const socketFile = path.join(root, "node_modules", "baileys", "lib", "Socket", "socket.js");
+
+  function runOfflineBlock(sendNode) {
+    const ws = new EventEmitter();
+    ws.isOpen = true;
+    const logger = { info() {}, warn() {}, debug() {} };
+    // eslint-disable-next-line no-new-func
+    new Function("ws", "sendNode", "logger", patchedOfflineBlock(fs.readFileSync(socketFile, "utf8")))(ws, sendNode, logger);
+    return ws;
+  }
+
+  const offlineStanza = () => ({ tag: "message", attrs: { from: "5511999999999@s.whatsapp.net", offline: "0" } });
+
+  it("a Baileys instalada pede TODOS os lotes de mensagens acumuladas", async () => {
+    const sent = [];
+    const ws = runOfflineBlock(async (node) => {
+      sent.push(node);
+    });
+
+    ws.emit("CB:ib,,offline_preview", { tag: "ib", attrs: {}, content: [] });
+    assert.strictEqual(sent.length, 1, "não pediu o 1º lote");
+    assert.deepStrictEqual(sent[0].content[0], { tag: "offline_batch", attrs: { count: "100" } });
+
+    // Chegou um lote: quando para de chegar, pede o próximo.
+    for (let i = 0; i < 3; i++) ws.emit("frame", offlineStanza());
+    await sleep(200);
+    assert.strictEqual(sent.length, 2, "não pediu o próximo lote");
+
+    // Mensagens ao vivo não geram pedido.
+    ws.emit("frame", { tag: "message", attrs: { from: "5511999999999@s.whatsapp.net" } });
+    await sleep(200);
+    assert.strictEqual(sent.length, 2);
+
+    // Acabaram as acumuladas: não pede mais.
+    ws.emit("CB:ib,,offline", { tag: "ib", attrs: {}, content: [{ tag: "offline", attrs: { count: "3" } }] });
+    ws.emit("frame", offlineStanza());
+    await sleep(200);
+    assert.strictEqual(sent.length, 2);
+  });
+
+  it("se o pedido de um lote falhar, tenta de novo", async () => {
+    let calls = 0;
+    const ws = runOfflineBlock(async () => {
+      calls++;
+      if (calls === 1) throw new Error("falhou");
+    });
+
+    ws.emit("CB:ib,,offline_preview", { tag: "ib", attrs: {}, content: [] });
+    await sleep(1_200);
+    assert.strictEqual(calls, 2);
+
+    ws.emit("close");
+  });
+
+  it("recoloca o pedido de todos os lotes numa Baileys antiga e é idempotente", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "patch-baileys-"));
+
+    try {
+      const baileysCopy = path.join(tmp, "node_modules", "baileys");
+      fs.mkdirSync(path.join(tmp, "scripts"), { recursive: true });
+      fs.cpSync(path.join(root, "scripts", "patch-baileys.mjs"), path.join(tmp, "scripts", "patch-baileys.mjs"));
+      fs.cpSync(path.join(root, "node_modules", "baileys", "lib"), path.join(baileysCopy, "lib"), { recursive: true });
+
+      // Simula a Baileys sem o patch (pede um lote só).
+      const copySocket = path.join(baileysCopy, "lib", "Socket", "socket.js");
+      const patched = fs.readFileSync(copySocket, "utf8");
+      const unpatched = patched.replace(patchedOfflineBlock(patched), ORIGINAL_OFFLINE_PREVIEW);
+      assert.ok(!unpatched.includes("requestOfflineBatch"), "a simulação deveria remover o patch");
+      fs.writeFileSync(copySocket, unpatched);
+
+      execFileSync(process.execPath, [path.join(tmp, "scripts", "patch-baileys.mjs")], { stdio: "pipe" });
+      const once = fs.readFileSync(copySocket, "utf8");
+      assert.strictEqual(once.match(/const requestOfflineBatch = async/g)?.length, 1);
+      assert.ok(!once.includes(ORIGINAL_OFFLINE_PREVIEW), "o trecho antigo continua lá");
+
+      execFileSync(process.execPath, [path.join(tmp, "scripts", "patch-baileys.mjs")], { stdio: "pipe" });
+      assert.strictEqual(fs.readFileSync(copySocket, "utf8"), once, "rodar de novo não pode mudar nada");
+
+      execFileSync(process.execPath, ["--check", copySocket], { stdio: "pipe" });
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 
   it("a Baileys instalada confirma os <status> e sincroniza em segundo plano", () => {
     const contents = fs.readFileSync(recvFile, "utf8");

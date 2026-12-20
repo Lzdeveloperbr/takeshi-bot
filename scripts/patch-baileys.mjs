@@ -10,7 +10,8 @@ const files = {
     types: path.join(baileysDir, 'lib', 'Types', 'Message.d.ts'),
     socket: path.join(baileysDir, 'lib', 'Socket', 'messages-send.js'),
     utils: path.join(baileysDir, 'lib', 'Utils', 'messages.js'),
-    receive: path.join(baileysDir, 'lib', 'Socket', 'messages-recv.js')
+    receive: path.join(baileysDir, 'lib', 'Socket', 'messages-recv.js'),
+    core: path.join(baileysDir, 'lib', 'Socket', 'socket.js')
 };
 
 const read = filePath => {
@@ -808,6 +809,7 @@ if (!existsSync(baileysDir)) {
  */
 const receivePatches = [
     {
+        file: files.receive,
         // O WhatsApp passou a entregar os status dos contatos como <status>.
         // Enquanto o bot nao confirma (ack), o servidor PARA de entregar todas
         // as outras mensagens: o bot fica conectado, mas surdo. (Corrigido no
@@ -828,6 +830,7 @@ ${anchor}`)
         // aviso: se ela demorasse ou travasse, a confirmacao e a fila de avisos
         // travavam junto. Agora confirma na hora e sincroniza em segundo plano
         // (igual ao WhatsApp Web e ao Baileys 7.2).
+        file: files.receive,
         name: 'sincronizacao em segundo plano',
         sentinel: 'failed to resync app state in background',
         anchor: `                    const name = update.attrs.name;
@@ -835,35 +838,114 @@ ${anchor}`)
         apply: (contents, anchor) => contents.replace(anchor, `                    const name = update.attrs.name;
                     // Alterado (Scarlett Bot): nao segura a confirmacao do aviso esperando a sincronizacao.
                     resyncAppState([name], false).catch(error => logger.warn({ error, name }, 'failed to resync app state in background'));`)
+    },
+    {
+        // O servidor entrega as mensagens acumuladas (de quando o bot estava
+        // desligado) UM LOTE por pedido "offline_batch" e SEGURA todo o resto,
+        // inclusive as mensagens novas, ate o proximo pedido. O Baileys ate a
+        // 7.1 pedia um lote so: com mais de 100 mensagens acumuladas, o bot
+        // recebia as 100 primeiras e ficava surdo. Agora pede o proximo lote
+        // assim que o anterior termina de chegar (igual ao WhatsApp Web e ao
+        // Baileys 7.2).
+        file: files.core,
+        name: 'pedir todos os lotes de mensagens acumuladas',
+        sentinel: 'requestOfflineBatch',
+        anchor: `    ws.on('CB:ib,,offline_preview', async (node) => {
+        logger.info('offline preview received', JSON.stringify(node));
+        await sendNode({
+            tag: 'ib',
+            attrs: {},
+            content: [{ tag: 'offline_batch', attrs: { count: '100' } }]
+        });
+    });`,
+        apply: (contents, anchor) => contents.replace(anchor, `    // Alterado (Scarlett Bot): o servidor entrega as mensagens acumuladas um lote por pedido e
+    // segura o resto (inclusive as mensagens novas) ate o proximo pedido. Pede todos os lotes.
+    let offlineCatchUpActive = false;
+    let offlineStanzasSinceRequest = 0;
+    let offlineBatchTimer;
+    const requestOfflineBatch = async () => {
+        offlineStanzasSinceRequest = 0;
+        try {
+            await sendNode({
+                tag: 'ib',
+                attrs: {},
+                content: [{ tag: 'offline_batch', attrs: { count: '100' } }]
+            });
+        }
+        catch (error) {
+            logger.warn({ error }, 'failed to request offline batch');
+            // um pedido perdido travaria a entrega com a conexao aberta: tenta de novo
+            if (offlineCatchUpActive && ws.isOpen) {
+                clearTimeout(offlineBatchTimer);
+                offlineBatchTimer = setTimeout(() => {
+                    offlineBatchTimer = undefined;
+                    if (offlineCatchUpActive && ws.isOpen) {
+                        void requestOfflineBatch();
+                    }
+                }, 1000);
+            }
+        }
+    };
+    const stopOfflineCatchUp = () => {
+        offlineCatchUpActive = false;
+        offlineStanzasSinceRequest = 0;
+        clearTimeout(offlineBatchTimer);
+        offlineBatchTimer = undefined;
+    };
+    // conta as mensagens acumuladas que chegam e pede o proximo lote quando o atual para de chegar
+    ws.on('frame', (frame) => {
+        if (!offlineCatchUpActive || frame instanceof Uint8Array || frame?.attrs?.offline === undefined) {
+            return;
+        }
+        offlineStanzasSinceRequest += 1;
+        clearTimeout(offlineBatchTimer);
+        offlineBatchTimer = setTimeout(() => {
+            offlineBatchTimer = undefined;
+            if (!offlineCatchUpActive || !ws.isOpen || !offlineStanzasSinceRequest) {
+                return;
+            }
+            logger.debug({ received: offlineStanzasSinceRequest }, 'requesting next offline batch');
+            void requestOfflineBatch();
+        }, 100);
+    });
+    // fim das mensagens acumuladas
+    ws.on('CB:ib,,offline', () => stopOfflineCatchUp());
+    ws.on('close', () => stopOfflineCatchUp());
+    ws.on('CB:ib,,offline_preview', async (node) => {
+        logger.info('offline preview received', JSON.stringify(node));
+        stopOfflineCatchUp();
+        offlineCatchUpActive = true;
+        await requestOfflineBatch();
+    });`)
     }
 ];
 
 const patchReceive = () => {
-    const filePath = files.receive;
-
-    if (!existsSync(filePath)) {
-        console.warn('[patch-baileys] Aviso: messages-recv.js nao encontrado; correcoes de recepcao ignoradas.');
-        return;
-    }
-
-    const original = read(filePath);
-    let contents = original;
-
-    for (const patch of receivePatches) {
-        if (contents.includes(patch.sentinel)) {
+    for (const filePath of new Set(receivePatches.map(patch => patch.file))) {
+        if (!existsSync(filePath)) {
+            console.warn(`[patch-baileys] Aviso: ${path.basename(filePath)} nao encontrado; correcoes de recepcao ignoradas.`);
             continue;
         }
 
-        if (!contents.includes(patch.anchor)) {
-            console.warn(`[patch-baileys] Aviso: trecho nao encontrado (${patch.name}); ignorado.`);
-            continue;
+        const original = read(filePath);
+        let contents = original;
+
+        for (const patch of receivePatches.filter(item => item.file === filePath)) {
+            if (contents.includes(patch.sentinel)) {
+                continue;
+            }
+
+            if (!contents.includes(patch.anchor)) {
+                console.warn(`[patch-baileys] Aviso: trecho nao encontrado (${patch.name}); ignorado.`);
+                continue;
+            }
+
+            contents = patch.apply(contents, patch.anchor);
         }
 
-        contents = patch.apply(contents, patch.anchor);
-    }
-
-    if (contents !== original) {
-        write(filePath, ensureHeader(contents));
+        if (contents !== original) {
+            write(filePath, ensureHeader(contents));
+        }
     }
 };
 

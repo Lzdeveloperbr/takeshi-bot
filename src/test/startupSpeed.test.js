@@ -9,8 +9,8 @@ import { onMessagesUpsert } from "../middlewares/onMesssagesUpsert.js";
 import { resetCommandCooldowns } from "../utils/cooldown.js";
 import {
   learnClockOffset,
+  markBotStarting,
   markConnectionOpen,
-  markDisconnected,
   resetMessageTiming,
   wasSentBeforeStart,
 } from "../utils/messageTiming.js";
@@ -176,13 +176,24 @@ describe("horários de início, quedas e relógio", () => {
     assert.strictEqual(wasSentBeforeStart(100), false);
   });
 
-  it("mensagens enviadas durante uma queda de conexão são respondidas", () => {
+  it("depois de uma queda, o início continua sendo o da 1ª conexão", () => {
     resetMessageTiming();
     markConnectionOpen(100_000);
-    markDisconnected(200_000);
+    // Caiu e voltou: o que foi mandado com o bot ligado (e o WhatsApp ainda
+    // estava segurando) e durante a queda continua sendo respondido.
     markConnectionOpen(260_000);
+    assert.strictEqual(wasSentBeforeStart(150), false);
     assert.strictEqual(wasSentBeforeStart(230), false);
     assert.strictEqual(wasSentBeforeStart(90), true);
+  });
+
+  it("o início é quando o bot começou a ligar (não quando terminou de conectar)", () => {
+    resetMessageTiming();
+    // npm start às 100s; a conexão só abriu às 115s.
+    markBotStarting(100_000);
+    markConnectionOpen(115_000);
+    assert.strictEqual(wasSentBeforeStart(105), false, "mandado enquanto conectava");
+    assert.strictEqual(wasSentBeforeStart(95), true);
   });
 
   it("corrige a diferença entre o relógio do celular e o do WhatsApp", () => {

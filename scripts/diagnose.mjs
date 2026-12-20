@@ -76,6 +76,21 @@ if (fs.existsSync(receiveFile) && !fs.readFileSync(receiveFile, "utf8").includes
   );
 }
 
+// O WhatsApp entrega as mensagens acumuladas um lote por pedido e segura as
+// novas até o fim. Sem o patch (ou a Baileys 7.2+), só o 1º lote é pedido.
+const socketFile = path.join(root, "node_modules", "baileys", "lib", "Socket", "socket.js");
+if (fs.existsSync(socketFile)) {
+  const socketCode = fs.readFileSync(socketFile, "utf8");
+  if (socketCode.includes("offline_preview") && !socketCode.includes("requestOfflineBatch")) {
+    warn(
+      "A biblioteca do WhatsApp só pede o 1º lote das mensagens acumuladas: com muita coisa acumulada, as mensagens novas ficam presas e o bot não responde.",
+      "Rode: npm install",
+    );
+  } else {
+    ok("Mensagens acumuladas: todos os lotes são pedidos");
+  }
+}
+
 // 2. Configuração
 title("Configuração (src/config.js)");
 let config = {};
@@ -214,7 +229,16 @@ if (!fs.existsSync(logFile)) {
     counts.set(label, (counts.get(label) || 0) + 1);
     recent.push(`${String(entry.time || "").slice(11, 19)} ${label}`);
 
-    if (entry.msg === "failed to decrypt message") {
+    // Só conta defeito de verdade na sessão com a pessoa. Mensagem repetida
+    // ("Key used already") e chave de grupo (skmsg) são normais depois de
+    // ficar desligado (mesma regra de src/utils/sessionRepair.js).
+    const isRealDecryptFailure =
+      entry.msg === "failed to decrypt message" &&
+      !/key used already|never filled|old counter/i.test(detail) &&
+      entry.messageType !== "skmsg" &&
+      !/senderkey|no session found to decrypt message|no sender message key/i.test(detail);
+
+    if (isRealDecryptFailure) {
       if (entry.key?.fromMe) decryptSelf++;
       else decryptOthers++;
     }
