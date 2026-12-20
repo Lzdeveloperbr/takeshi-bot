@@ -1,6 +1,6 @@
 {
   "name": "takeshi-bot",
-  "version": "8.36.1",
+  "version": "8.36.2",
   "description": "Um bot de WhatsApp multifunções.",
   "main": "index.js",
   "type": "module",
