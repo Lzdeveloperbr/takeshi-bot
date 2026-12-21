@@ -220,7 +220,7 @@ export async function dynamicCommand(paramsHandler, startProcess) {
     await sendWarningReply(
       suggestion
         ? `Comando não encontrado! Você quis dizer *${groupPrefix}${suggestion}*?`
-        : `Comando não encontrado! Use ${groupPrefix}menu para ver os comandos disponíveis!`
+        : `Comando não encontrado! Veja os comandos com ${groupPrefix}menu ou procure com ${groupPrefix}buscar palavra`
     );
 
     return;

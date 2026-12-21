@@ -28,7 +28,7 @@ export default {
       throw new WarningError("Não consegui ver os pedidos. Verifique se eu sou administrador!");
     }
 
-    const jids = (requests || []).map((request) => request.jid).filter(Boolean);
+    const jids = (Array.isArray(requests) ? requests : []).map((request) => request?.jid).filter(Boolean);
 
     if (!jids.length) {
       throw new WarningError("Não há pedidos pendentes para entrar no grupo.");

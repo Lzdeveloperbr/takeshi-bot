@@ -7,6 +7,7 @@
 import axios from "axios";
 
 import * as config from "../config.js";
+import { WarningError } from "../errors/index.js";
 import { getSpiderApiToken } from "../utils/database.js";
 import {
   freeImageAI,
@@ -26,36 +27,29 @@ function isSpiderApiTokenConfigured(token) {
   return token && token.trim() !== "" && token !== "seu_token_aqui";
 }
 
-const messageIfTokenNotConfigured = `Token da API do Spider X não configurado!
-      
-Para configurar, entre na pasta: \`src\` 
-e edite o arquivo \`config.js\`:
+const messageIfTokenNotConfigured = `Este comando usa a Spider X API, e o token dela ainda não foi configurado.
 
-Procure por:
+👑 *Dono do bot:* configure com
+${config.PREFIX}set-spider-api-token seu_token
 
-\`export const SPIDER_API_TOKEN = "seu_token_aqui";\`
-
-ou
-
-Use o comando:
-
-${config.PREFIX}set-spider-api-token seu_token_aqui
-
-Não esqueça de ver se ${config.PREFIX} é seu prefixo!
-
-Para obter o seu token, 
-crie uma conta em: https://api.spiderx.com.br
-e contrate um plano!`;
+(ou em src/config.js, no SPIDER_API_TOKEN). Para ter um token, crie uma conta em: https://api.spiderx.com.br`;
 
 export let spiderAPITokenConfigured =
   isSpiderApiTokenConfigured(getSpiderApiToken());
+
+/** O token da Spider X está configurado agora? (lê de novo do banco) */
+export function hasSpiderApiToken() {
+  spiderAPITokenConfigured = isSpiderApiTokenConfigured(getSpiderApiToken());
+  return spiderAPITokenConfigured;
+}
 
 function requireSpiderApiToken() {
   const token = getSpiderApiToken();
   spiderAPITokenConfigured = isSpiderApiTokenConfigured(token);
 
   if (!spiderAPITokenConfigured) {
-    throw new Error(messageIfTokenNotConfigured);
+    // Aviso (não erro): o usuário vê a explicação em vez de "Ocorreu um erro".
+    throw new WarningError(messageIfTokenNotConfigured);
   }
 
   return token;

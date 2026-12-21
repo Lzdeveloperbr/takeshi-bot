@@ -2,7 +2,7 @@
 
 ![Takeshi Bot](./assets/images/takeshi-bot.png)
 
-[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.37.0-blue)](https://github.com/guiireal/takeshi-bot)
+[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.38.0-blue)](https://github.com/guiireal/takeshi-bot)
 [![Tests](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml/badge.svg)](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml)
 
 > Base para bots de WhatsApp multifuncional com diversos comandos prontos.
@@ -20,20 +20,23 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | --- | --- |
 | 🔊 Figurinhas | `/som`: figurinha com som **nativa** do WhatsApp (vídeo com som, ou imagem + áudio) |
 | 🎛️ Efeitos de áudio | Responda a um áudio/vídeo com `/grave`, `/graveforte`, `/lento`, `/rapido`, `/nightcore`, `/vaporwave`, `/8d`, `/eco`, `/reverb`, `/esquilo`, `/grossa`, `/robo`, `/radio`, `/abafado`, `/alto`, `/reverso-audio` (lista: `/efeitos`) |
-| 🔘 Botões | `/menu` e `/painel` com lista de comandos e atalhos: dá para usar o bot sem digitar |
+| 📚 Menu novo | `/menu` com saudação e categorias (`/menu jogos`, `/menu figurinhas`...), cada comando com uma descrição curta; `/menu completo` mostra tudo; `/buscar palavra` acha um comando; `/info comando` mostra como usar |
+| 🔘 Botões | `/painel` com lista de comandos e atalhos: dá para usar o bot sem digitar |
 | 🔎 Consultas (dados públicos) | `/cnpj`, `/cep`, `/ddd`, `/banco`, `/feriados`, `/isbn`, `/dominio`, `/taxas` (BrasilAPI, grátis) |
 | 🧰 Utilidades | `/calc`, `/clima`, `/cotacao`, `/wiki`, `/qrcode`, `/lembrete`, `/senha`, `/idade`, `/signo`, `/contar`, `/aleatorio`, `/admins` |
 | 👥 Grupo | `/add`, `/aprovar`, `/set-desc`, `/set-foto`, `/revogar-link`, `/grupo`, `/enquete`, `/regras` + `/set-regras`, `/rank`, `/inativos`, anti-flood (`/anti-flood`) e palavras proibidas (`/anti-palavra`, `/add-palavra`), boas-vindas com `@group`, `@count` e `@prefix` |
-| 🎮 Jogos e brincadeiras | `/quiz`, `/adivinhar` + `/placar`, `/vd` (verdade ou desafio), `/eu-nunca`, `/piada`, `/cantada`, `/curiosidade`, `/casal-do-dia`, `/top5`, `/ship`, `/ppt`, `/moeda`, `/pergunta`, `/escolher` |
+| 🧩 Jogos novos | `/termo` (palavra de 5 letras, 🟩🟨⬛), `/anagrama`, `/matematica` (conta rápida), `/bandeira` (adivinhe o país): valem moedas e pontos no `/placar` |
+| 🎮 Jogos e brincadeiras | `/frase`, `/quiz`, `/adivinhar` + `/placar`, `/vd` (verdade ou desafio), `/eu-nunca`, `/piada`, `/cantada`, `/curiosidade`, `/casal-do-dia`, `/top5`, `/ship`, `/ppt`, `/moeda`, `/pergunta`, `/escolher` |
 | 💰 Economia e níveis | `/diario`, `/carteira`, `/apostar`, `/pix`, `/ricos` (moedas do jogo, ganhas também no quiz, adivinhar e forca), `/nivel` e `/forca` |
 | 🎰 Mais economia e jogos | `/cassino`, `/roleta`, `/roubar` (com multa e prisão), `/depositar` e `/sacar` (banco protegido de roubo), `/rifa` + `/sortear-rifa`, `/velha` (jogo da velha) |
-| 🧪 Utilidades extras | `/kcal`, `/cor`, `/nasa`, `/base64`; admins: `/blacklist` (remove quem voltar) |
+| 🧪 Utilidades extras | `/converter 10 km mi` (medidas, temperatura, dados...), `/hora Tóquio` (relógio mundial), `/foto-perfil @membro`, `/kcal`, `/cor`, `/nasa`, `/base64`; admins: `/blacklist` (remove quem voltar) |
+| ⚠️ Advertências | `/warn @membro motivo` (o motivo não se perde mais), `/unwarn @membro` (última, `2` ou `lista`), `/advertencias` (quem tem), `/limite-advertencias 3`; no limite a pessoa sai do grupo |
 | 🔞 Parte +18 | Desligada por padrão; admins de grupos só de adultos ligam com `/modo18 1`. Brincadeiras picantes **em texto, sem conteúdo explícito**: `/vd18`, `/eununca18`, `/cantada18`, `/piada18` (`/menu18`) |
 | 🚫 Controle | Admins desativam comandos de membro por grupo: `/desativar-cmd`, `/ativar-cmd`, `/cmds-desativados` |
 | ⏰ Automático | `/horario-grupo 22:00 08:00` fecha e abre o grupo sozinho; `/mensagem-diaria 08:00 Bom dia!` envia todo dia; `/niver 25/12` e o bot parabeniza no dia; boas-vindas com foto e texto por grupo (`/set-boasvindas`, `/set-saida`) |
 | 👑 Dono | `/grupos` (lista os grupos), `/bc` (aviso para todos os grupos, com intervalo), `/backup` (dados no privado, sem tokens); membros falam com o dono por `/report` |
 | ⬇️ Downloads | `/baixar link` e `/baixar-audio link` para quase qualquer site (Kwai, Threads, Reddit, Pinterest, Vimeo...); admins ligam `/auto-download 1` e links de TikTok/Instagram/X/Kwai/Shorts viram vídeo sozinhos. Sites adultos são bloqueados |
-| 🆓 Sem token | Downloads (yt-dlp), IA de texto/imagem (Pollinations) e voz (Google) funcionam sem token da Spider X |
+| 🆓 Sem token | Downloads (yt-dlp), IA de texto/imagem (Pollinations), voz (Google) e figurinhas de texto (`/ttp`, `/attp`, `/brat`, `/bratvid`, feitas no próprio aparelho com ffmpeg) funcionam sem token da Spider X |
 | ⚡ Estabilidade | Anti-flood, cache de grupos, reconexão com espera progressiva, banco JSON à prova de corrompimento, limpeza automática de temporários, "Você quis dizer...?" |
 | 🖥️ 24h | Numa VPS (ex.: Oracle Cloud Always Free), um comando instala, conecta e deixa ligado: `bash <(curl -fsSL https://raw.githubusercontent.com/Lzdeveloperbr/takeshi-bot/main/scripts/install-vps.sh)` |
 
@@ -608,7 +611,7 @@ O Takeshi Bot possui um auto-responder embutido, edite o arquivo em `./database/
 
 ## Onde fica o menu do bot?
 
-O menu do bot fica dentro da pasta `src` no arquivo chamado `menu.js`
+O menu do bot fica dentro da pasta `src` no arquivo chamado `menu.js`. Tudo sai da lista `MENU_CATEGORIES`: cada item é `["comando argumentos", "descrição curta"]`, e o índice, as categorias, o menu completo e o `/buscar` se atualizam sozinhos.
 
 ## Onde modifico a mensagem de boas vindas e quando alguém sai do grupo?
 

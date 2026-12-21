@@ -1,5 +1,10 @@
 /**
- * Menu do bot
+ * Menu do bot.
+ *
+ * Tudo sai da lista MENU_CATEGORIES: o índice (/menu), cada categoria
+ * (/menu jogos), o menu completo (/menu completo) e a busca (/buscar).
+ * Para mudar o menu, edite só a lista: cada item é
+ * ["comando argumentos", "descrição curta"].
  *
  * @author Dev Gui
  */
@@ -9,388 +14,568 @@ import { getPrefix } from "./utils/database.js";
 import { listButton, quickReply } from "./utils/buttons.js";
 import { readMore } from "./utils/index.js";
 
-export function menuMessage(groupJid) {
-  const date = new Date();
+const TIMEZONE = process.env.BOT_TIMEZONE || "America/Sao_Paulo";
 
-  const prefix = getPrefix(groupJid);
+export const MENU_CATEGORIES = [
+  {
+    title: "FIGURINHAS",
+    emoji: "🖼️",
+    word: "figurinhas",
+    aliases: ["figu", "figus", "figurinha", "sticker", "stickers"],
+    items: [
+      ["sticker", "imagem ou vídeo vira figurinha"],
+      ["som", "figurinha com som"],
+      ["attp texto", "figurinha de texto animada"],
+      ["ttp texto", "figurinha de texto"],
+      ["brat texto", "figurinha estilo brat"],
+      ["bratvid texto", "brat animada"],
+      ["rename pacote / autor", "troca o nome da figurinha"],
+      ["to-image", "figurinha vira imagem"],
+      ["to-gif", "figurinha animada vira GIF"],
+      ["removebg", "tira o fundo da imagem"],
+    ],
+  },
+  {
+    title: "DOWNLOADS",
+    emoji: "⬇️",
+    word: "downloads",
+    aliases: ["baixar", "download", "musica", "musicas", "youtube", "yt"],
+    items: [
+      ["play nome", "música pelo nome"],
+      ["play-video nome", "vídeo pelo nome"],
+      ["yt-search nome", "pesquisa no YouTube"],
+      ["yt-mp3 link", "áudio de um link do YouTube"],
+      ["yt-mp4 link", "vídeo de um link do YouTube"],
+      ["mp3", "vídeo vira áudio MP3"],
+      ["baixar link", "vídeo de quase qualquer site"],
+      ["baixar-audio link", "áudio de quase qualquer site"],
+      ["tik-tok link", "vídeo do TikTok"],
+      ["tik-tok-audio link", "áudio do TikTok"],
+      ["instagram link", "vídeo ou reels do Instagram"],
+      ["facebook link", "vídeo do Facebook"],
+      ["xtwitter link", "vídeo ou foto do X (Twitter)"],
+      ["pinterest nome", "imagens do Pinterest"],
+    ],
+  },
+  {
+    title: "EFEITOS DE ÁUDIO",
+    emoji: "🎛️",
+    word: "efeitos",
+    aliases: ["efeito", "audio", "audios"],
+    hint: "Responda a um áudio ou vídeo com o comando.",
+    items: [
+      ["grave", "reforça o grave"],
+      ["graveforte", "grave estourado"],
+      ["lento", "deixa mais lento"],
+      ["rapido", "deixa mais rápido"],
+      ["nightcore", "rápido e agudo"],
+      ["vaporwave", "lento e grave"],
+      ["8d", "som girando (use fone)"],
+      ["eco", "adiciona eco"],
+      ["reverb", "efeito de salão"],
+      ["esquilo", "voz fininha"],
+      ["grossa", "voz grossa"],
+      ["robo", "voz de robô"],
+      ["radio", "som de rádio antigo"],
+      ["abafado", "som abafado"],
+      ["alto", "aumenta o volume"],
+      ["reverso-audio", "áudio ao contrário"],
+    ],
+  },
+  {
+    title: "IA",
+    emoji: "🤖",
+    word: "ia",
+    aliases: ["ai", "inteligencia", "inteligenciaartificial", "chat"],
+    items: [
+      ["gemini pergunta", "conversa com o Gemini"],
+      ["gpt pergunta", "conversa com o GPT-5 Mini"],
+      ["deepseek pergunta", "conversa com o DeepSeek"],
+      ["flux descrição", "cria uma imagem"],
+      ["ia-sticker descrição", "cria uma figurinha"],
+      ["tts texto", "transforma texto em voz"],
+      ["transcrever", "transforma áudio em texto"],
+      ["suporte dúvida", "tira dúvidas sobre o bot"],
+    ],
+  },
+  {
+    title: "JOGOS",
+    emoji: "🎮",
+    word: "jogos",
+    aliases: ["jogo", "game", "games"],
+    items: [
+      ["quiz", "pergunta valendo ponto"],
+      ["r resposta", "responde o quiz"],
+      ["termo", "adivinhe a palavra de 5 letras"],
+      ["anagrama", "desembaralhe a palavra"],
+      ["matematica", "conta rápida valendo moedas"],
+      ["bandeira", "de que país é a bandeira?"],
+      ["forca", "jogo da forca"],
+      ["adivinhar", "adivinhe o número"],
+      ["chute número", "chute no adivinhar"],
+      ["velha @membro", "jogo da velha"],
+      ["ppt pedra", "pedra, papel e tesoura"],
+      ["dado", "joga um dado"],
+      ["moeda", "cara ou coroa"],
+      ["rolar 2d6", "dados de RPG"],
+      ["placar", "ranking dos jogos"],
+    ],
+  },
+  {
+    title: "BRINCADEIRAS",
+    emoji: "😂",
+    word: "brincadeiras",
+    aliases: ["brincadeira", "diversao", "zoeira", "fun"],
+    items: [
+      ["piada", "conta uma piada"],
+      ["cantada @membro", "manda uma cantada"],
+      ["curiosidade", "fato curioso"],
+      ["frase", "frase para pensar"],
+      ["biscoito", "biscoito da sorte do dia"],
+      ["pergunta pergunta", "bola 8 mágica"],
+      ["chance algo", "chance de acontecer"],
+      ["escolher a / b", "escolhe por você"],
+      ["ship @a @b", "compatibilidade do casal"],
+      ["casal-do-dia", "sorteia o casal do dia"],
+      ["top5 tema", "top 5 do grupo"],
+      ["vd", "verdade ou desafio"],
+      ["eu-nunca", "jogo do eu nunca"],
+      ["abracar @membro", "abraça alguém"],
+      ["beijar @membro", "beija alguém"],
+      ["jantar @membro", "chama para jantar"],
+      ["tapa @membro", "dá um tapa"],
+      ["socar @membro", "dá um soco"],
+      ["lutar @membro", "briga com alguém"],
+      ["matar @membro", "\"mata\" alguém"],
+      ["gato", "foto de gato"],
+      ["cachorro", "foto de cachorro"],
+      ["pokemon", "Pokémon aleatório"],
+      ["menu18", "+18 em texto (se liberado)"],
+    ],
+  },
+  {
+    title: "ECONOMIA",
+    emoji: "💰",
+    word: "economia",
+    aliases: ["moedas", "dinheiro", "money", "grana"],
+    items: [
+      ["diario", "moedas grátis do dia"],
+      ["carteira", "suas moedas"],
+      ["depositar valor", "guarda no banco"],
+      ["sacar valor", "tira do banco"],
+      ["pix @membro valor", "transfere moedas"],
+      ["apostar valor", "dobra ou perde"],
+      ["cassino valor", "caça-níquel"],
+      ["roleta valor", "roleta-russa"],
+      ["roubar @membro", "tenta roubar alguém"],
+      ["rifa", "compra bilhete da rifa"],
+      ["ricos", "mais ricos do grupo"],
+    ],
+  },
+  {
+    title: "UTILIDADES",
+    emoji: "🧰",
+    word: "utilidades",
+    aliases: ["utilidade", "util", "ferramentas"],
+    items: [
+      ["calc 2+2", "calculadora"],
+      ["converter 10 km mi", "converte medidas"],
+      ["hora cidade", "que horas são no mundo"],
+      ["clima cidade", "previsão do tempo"],
+      ["cotacao", "dólar, euro e bitcoin"],
+      ["traduzir texto", "traduz textos"],
+      ["wiki assunto", "resumo da Wikipédia"],
+      ["lembrete 10m texto", "te lembra depois"],
+      ["enquete pergunta / a / b", "cria uma votação"],
+      ["sorteio", "sorteia membros"],
+      ["aleatorio 1 100", "número aleatório"],
+      ["qrcode texto", "gera um QR Code"],
+      ["encurtar link", "encurta um link"],
+      ["gerar-link", "imagem vira link"],
+      ["senha", "gera senha forte"],
+      ["dias-ate 25/12", "dias até uma data"],
+      ["idade 01/01/2000", "calcula a idade"],
+      ["signo 01/01", "descobre o signo"],
+      ["imc 70 1.75", "calcula o IMC"],
+      ["kcal", "calorias por dia"],
+      ["cor azul", "mostra uma cor"],
+      ["contar texto", "conta letras e palavras"],
+      ["base64 texto", "codifica e decodifica"],
+    ],
+  },
+  {
+    title: "TEXTO",
+    emoji: "🔤",
+    word: "texto",
+    aliases: ["textos", "fontes", "letras"],
+    items: [
+      ["fonte texto", "texto em fontes estilosas"],
+      ["letra música", "letra de música"],
+      ["morse texto", "código Morse"],
+      ["binario texto", "texto em binário"],
+      ["reverso texto", "texto ao contrário"],
+      ["fake-chat @membro / texto", "citação falsa"],
+    ],
+  },
+  {
+    title: "CONSULTAS",
+    emoji: "🔎",
+    word: "consultas",
+    aliases: ["consulta", "pesquisa", "pesquisas"],
+    items: [
+      ["cep 01001000", "endereço pelo CEP"],
+      ["ddd 11", "cidades de um DDD"],
+      ["cnpj número", "dados públicos de empresa"],
+      ["banco 001", "banco pelo código"],
+      ["cripto", "preço das criptomoedas"],
+      ["taxas", "Selic, CDI e IPCA"],
+      ["feriados", "feriados do ano"],
+      ["isbn número", "livro pelo ISBN"],
+      ["dominio nome.com.br", "domínio .br está livre?"],
+      ["nasa", "foto do espaço do dia"],
+    ],
+  },
+  {
+    title: "EDIÇÃO DE IMAGEM",
+    emoji: "🎨",
+    word: "imagem",
+    aliases: ["imagens", "canvas", "montagem", "montagens", "edicao", "foto", "fotos"],
+    hint: "Mande ou responda a uma imagem com o comando.",
+    items: [
+      ["contraste", "melhora a imagem"],
+      ["blur", "embaça"],
+      ["gray", "preto e branco"],
+      ["inverter", "inverte as cores"],
+      ["espelhar", "espelha"],
+      ["pixel", "vira pixel art"],
+      ["cadeia", "atrás das grades"],
+      ["rip", "lápide de cemitério"],
+      ["bolsonaro", "montagem do Bolsonaro"],
+    ],
+  },
+  {
+    title: "GRUPO E BOT",
+    emoji: "ℹ️",
+    word: "grupo",
+    aliases: ["bot", "principal", "geral", "info", "informacoes"],
+    items: [
+      ["info comando", "como usar um comando"],
+      ["buscar palavra", "acha um comando"],
+      ["painel", "menu com botões"],
+      ["ping", "o bot está online?"],
+      ["status", "saúde do bot"],
+      ["grupo", "dados do grupo"],
+      ["regras", "regras do grupo"],
+      ["admins", "chama os admins"],
+      ["rank", "quem mais conversa"],
+      ["nivel", "seu nível no grupo"],
+      ["perfil @membro", "perfil de alguém"],
+      ["foto-perfil @membro", "foto de perfil de alguém"],
+      ["niver 25/12", "cadastra seu aniversário"],
+      ["aniversariantes", "próximos aniversários"],
+      ["meu-lid", "mostra seu LID"],
+      ["afk motivo", "avisa que você está ausente"],
+      ["report texto", "fala com o dono do bot"],
+      ["exemplos", "exemplos para programadores"],
+      ["raw-message", "dados da mensagem (programadores)"],
+    ],
+  },
+  {
+    title: "ADMINS",
+    emoji: "🛡️",
+    word: "admins",
+    aliases: ["adm", "adms", "administrador", "administracao", "gerenciar", "moderacao"],
+    hint: "Só administradores do grupo podem usar.",
+    items: [
+      ["ban @membro", "remove do grupo"],
+      ["add número", "adiciona pelo número"],
+      ["promover @membro", "dá admin"],
+      ["rebaixar @membro", "tira o admin"],
+      ["aprovar", "aceita pedidos de entrada"],
+      ["warn @membro motivo", "dá uma advertência"],
+      ["unwarn @membro", "tira uma advertência"],
+      ["reativar-advt @membro", "devolve uma advertência"],
+      ["advertencias", "quem tem advertências"],
+      ["limite-advertencias 3", "limite de advertências"],
+      ["mute @membro", "silencia um membro"],
+      ["unmute @membro", "tira o silêncio"],
+      ["blacklist @membro", "lista negra"],
+      ["unblacklist @membro", "tira da lista negra"],
+      ["hidetag texto", "marca todo mundo"],
+      ["delete", "apaga a mensagem respondida"],
+      ["limpar-chat", "limpa o chat"],
+      ["abrir", "abre o grupo"],
+      ["fechar", "fecha o grupo"],
+      ["horario-grupo 23:00 08:00", "abre e fecha sozinho"],
+      ["link-grupo", "link do grupo"],
+      ["revogar-link", "gera um link novo"],
+      ["set-name nome", "muda o nome do grupo"],
+      ["set-desc texto", "muda a descrição"],
+      ["set-foto", "muda a foto do grupo"],
+      ["set-regras texto", "define as regras"],
+      ["welcome 1/0", "boas-vindas"],
+      ["set-boasvindas texto", "texto de boas-vindas"],
+      ["exit 1/0", "aviso de quem sai"],
+      ["set-saida texto", "texto de saída"],
+      ["agendar 10m texto", "agenda uma mensagem"],
+      ["mensagem-diaria", "mensagem todo dia"],
+      ["inativos", "quem não fala"],
+      ["reset-rank", "zera o ranking"],
+      ["sortear-rifa", "sorteia a rifa"],
+      ["revelar", "abre visualização única"],
+      ["desativar-cmd comando", "bloqueia um comando"],
+      ["ativar-cmd comando", "libera um comando"],
+      ["cmds-desativados", "comandos bloqueados"],
+      ["add-auto-responder a / b", "cria resposta automática"],
+      ["list-auto-responder", "lista as respostas"],
+      ["delete-auto-responder id", "apaga uma resposta"],
+      ["block-wpp número", "bloqueia no WhatsApp do bot"],
+      ["saldo", "saldo da Spider X API"],
+    ],
+  },
+  {
+    title: "PROTEÇÕES",
+    emoji: "🔒",
+    word: "protecoes",
+    aliases: ["protecao", "anti", "antis", "seguranca", "defesa"],
+    hint: "Use 1 para ligar e 0 para desligar.",
+    items: [
+      ["anti-link 1/0", "apaga links"],
+      ["anti-flood 1/0", "segura quem floda"],
+      ["anti-palavra 1/0", "apaga palavras proibidas"],
+      ["add-palavra palavra", "proíbe uma palavra"],
+      ["del-palavra palavra", "libera uma palavra"],
+      ["palavras", "lista as proibidas"],
+      ["anti-call 1/0", "remove quem liga"],
+      ["anti-payment 1/0", "barra golpe de pagamento"],
+      ["anti-status-grupo 1/0", "status marcando o grupo"],
+      ["anti-audio 1/0", "apaga áudios"],
+      ["anti-image 1/0", "apaga imagens"],
+      ["anti-video 1/0", "apaga vídeos"],
+      ["anti-sticker 1/0", "apaga figurinhas"],
+      ["anti-lottie-sticker 1/0", "apaga figurinhas lottie"],
+      ["anti-document 1/0", "apaga documentos"],
+      ["anti-event 1/0", "apaga eventos"],
+      ["anti-product 1/0", "apaga produtos"],
+      ["only-admin 1/0", "só admins usam o bot"],
+      ["auto-responder 1/0", "respostas automáticas"],
+      ["auto-download 1/0", "baixa links sozinho"],
+      ["auto-sticker 1/0", "figurinha automática"],
+      ["modo18 1/0", "libera o +18 em texto"],
+    ],
+  },
+  {
+    title: "DONO",
+    emoji: "👑",
+    word: "dono",
+    aliases: ["owner", "criador"],
+    hint: "Só o dono do bot pode usar.",
+    items: [
+      ["on", "liga o bot no grupo"],
+      ["off", "desliga o bot no grupo"],
+      ["grupos", "grupos em que o bot está"],
+      ["bc texto", "aviso para todos os grupos"],
+      ["backup", "backup dos dados no privado"],
+      ["diagnostico", "saúde técnica do bot"],
+      ["dar-moedas @membro valor", "dá ou tira moedas"],
+      ["set-prefix !", "muda o prefixo"],
+      ["set-menu-image", "troca a foto do menu"],
+      ["set-spider-api-token token", "token da Spider X API"],
+      ["get-group-id", "ID do grupo"],
+      ["exec comando", "roda comando no terminal"],
+    ],
+  },
+];
 
-  return `╭━━⪩ BEM VINDO! ⪨━━${readMore()}
-▢
-▢ • ${BOT_NAME}
-▢ • Data: ${date.toLocaleDateString("pt-br")}
-▢ • Hora: ${date.toLocaleTimeString("pt-br")}
-▢ • Prefixo: ${prefix}
-▢ • Versão: ${pkg.version}
-▢
-╰━━─「🪐」─━━
+const FULL_MENU_WORDS = ["completo", "tudo", "full", "all", "todos"];
 
-╭━━⪩ DONO ⪨━━
-▢
-▢ • ${prefix}backup
-▢ • ${prefix}bc
-▢ • ${prefix}dar-moedas
-▢ • ${prefix}exec
-▢ • ${prefix}get-group-id
-▢ • ${prefix}grupos
-▢ • ${prefix}diagnostico
-▢ • ${prefix}off
-▢ • ${prefix}on
-▢ • ${prefix}set-menu-image
-▢ • ${prefix}set-prefix
-▢ • ${prefix}set-spider-api-token
-▢
-╰━━─「🌌」─━━
-
-╭━━⪩ ADMINS ⪨━━
-▢
-▢ • ${prefix}abrir
-▢ • ${prefix}add
-▢ • ${prefix}add-palavra
-▢ • ${prefix}add-auto-responder
-▢ • ${prefix}agendar-mensagem
-▢ • ${prefix}anti-flood (1/0)
-▢ • ${prefix}anti-palavra (1/0)
-▢ • ${prefix}aprovar
-▢ • ${prefix}anti-audio (1/0)
-▢ • ${prefix}anti-call (1/0)
-▢ • ${prefix}anti-document (1/0)
-▢ • ${prefix}anti-event (1/0)
-▢ • ${prefix}anti-image (1/0)
-▢ • ${prefix}anti-link (1/0)
-▢ • ${prefix}anti-lottie-sticker (1/0)
-▢ • ${prefix}anti-payment (1/0)
-▢ • ${prefix}anti-product (1/0)
-▢ • ${prefix}anti-sticker (1/0)
-▢ • ${prefix}anti-status-grupo (1/0)
-▢ • ${prefix}anti-video (1/0)
-▢ • ${prefix}auto-responder (1/0)
-▢ • ${prefix}ativar-cmd
-▢ • ${prefix}auto-download (1/0)
-▢ • ${prefix}auto-sticker (1/0)
-▢ • ${prefix}ban
-▢ • ${prefix}blacklist
-▢ • ${prefix}cmds-desativados
-▢ • ${prefix}delete
-▢ • ${prefix}delete-auto-responder
-▢ • ${prefix}desativar-cmd
-▢ • ${prefix}del-palavra
-▢ • ${prefix}exit (1/0)
-▢ • ${prefix}fechar
-▢ • ${prefix}inativos
-▢ • ${prefix}hidetag
-▢ • ${prefix}horario-grupo
-▢ • ${prefix}limpar-chat
-▢ • ${prefix}link-grupo
-▢ • ${prefix}mensagem-diaria
-▢ • ${prefix}list-auto-responder
-▢ • ${prefix}modo18 (1/0)
-▢ • ${prefix}mute
-▢ • ${prefix}only-admin (1/0)
-▢ • ${prefix}palavras
-▢ • ${prefix}promover
-▢ • ${prefix}rebaixar
-▢ • ${prefix}reset-rank
-▢ • ${prefix}revogar-link
-▢ • ${prefix}revelar
-▢ • ${prefix}saldo
-▢ • ${prefix}set-boasvindas
-▢ • ${prefix}set-desc
-▢ • ${prefix}set-foto
-▢ • ${prefix}set-proxy
-▢ • ${prefix}set-regras
-▢ • ${prefix}set-saida
-▢ • ${prefix}sortear-rifa
-▢ • ${prefix}unblacklist
-▢ • ${prefix}unmute
-▢ • ${prefix}welcome (1/0)
-▢
-╰━━─「⭐」─━━
-
-╭━━⪩ PRINCIPAL ⪨━━
-▢
-▢ • ${prefix}attp
-▢ • ${prefix}brat
-▢ • ${prefix}bratvid
-▢ • ${prefix}cep
-▢ • ${prefix}enquete
-▢ • ${prefix}exemplos-de-mensagens
-▢ • ${prefix}fake-chat
-▢ • ${prefix}gerar-link
-▢ • ${prefix}grupo
-▢ • ${prefix}info
-▢ • ${prefix}meu-lid
-▢ • ${prefix}painel (botões)
-▢ • ${prefix}perfil
-▢ • ${prefix}ping
-▢ • ${prefix}raw-message
-▢ • ${prefix}rename
-▢ • ${prefix}removebg
-▢ • ${prefix}report (falar com o dono)
-▢ • ${prefix}sticker
-▢ • ${prefix}som (figurinha com som)
-▢ • ${prefix}suporte
-▢ • ${prefix}status
-▢ • ${prefix}sorteio [quantidade]
-▢ • ${prefix}to-gif
-▢ • ${prefix}to-image
-▢ • ${prefix}to-mp3
-▢ • ${prefix}ttp
-▢ • ${prefix}yt-search
-▢
-╰━━─「🚀」─━━
-
-╭━━⪩ UTILIDADES ⪨━━
-▢
-▢ • ${prefix}admins
-▢ • ${prefix}aleatorio
-▢ • ${prefix}aniversariantes
-▢ • ${prefix}base64
-▢ • ${prefix}calc
-▢ • ${prefix}clima
-▢ • ${prefix}contar
-▢ • ${prefix}cor
-▢ • ${prefix}cotacao
-▢ • ${prefix}dias-ate
-▢ • ${prefix}encurtar
-▢ • ${prefix}idade
-▢ • ${prefix}imc
-▢ • ${prefix}kcal
-▢ • ${prefix}lembrete
-▢ • ${prefix}niver
-▢ • ${prefix}qrcode
-▢ • ${prefix}nivel
-▢ • ${prefix}rank
-▢ • ${prefix}regras
-▢ • ${prefix}senha
-▢ • ${prefix}signo
-▢ • ${prefix}traduzir
-▢ • ${prefix}wiki
-▢
-╰━━─「🧰」─━━
-
-╭━━⪩ CONSULTAS ⪨━━
-▢
-▢ • ${prefix}banco
-▢ • ${prefix}cep
-▢ • ${prefix}cnpj
-▢ • ${prefix}cripto
-▢ • ${prefix}ddd
-▢ • ${prefix}dominio
-▢ • ${prefix}feriados
-▢ • ${prefix}isbn
-▢ • ${prefix}nasa
-▢ • ${prefix}taxas
-▢
-╰━━─「🔎」─━━
-
-╭━━⪩ EFEITOS DE ÁUDIO ⪨━━
-▢ (responda a um áudio ou vídeo)
-▢
-▢ • ${prefix}grave
-▢ • ${prefix}graveforte
-▢ • ${prefix}lento
-▢ • ${prefix}rapido
-▢ • ${prefix}nightcore
-▢ • ${prefix}vaporwave
-▢ • ${prefix}8d
-▢ • ${prefix}eco
-▢ • ${prefix}reverb
-▢ • ${prefix}esquilo
-▢ • ${prefix}grossa
-▢ • ${prefix}robo
-▢ • ${prefix}radio
-▢ • ${prefix}abafado
-▢ • ${prefix}alto
-▢ • ${prefix}reverso-audio
-▢
-╰━━─「🎛️」─━━
-
-╭━━⪩ TEXTO ⪨━━
-▢
-▢ • ${prefix}binario
-▢ • ${prefix}fonte
-▢ • ${prefix}letra
-▢ • ${prefix}morse
-▢ • ${prefix}reverso
-▢
-╰━━─「🔤」─━━
-
-╭━━⪩ DOWNLOADS ⪨━━
-▢
-▢ • ${prefix}baixar (qualquer site)
-▢ • ${prefix}baixar-audio (qualquer site)
-▢ • ${prefix}facebook
-▢ • ${prefix}instagram
-▢ • ${prefix}play-audio
-▢ • ${prefix}play-video
-▢ • ${prefix}pinterest
-▢ • ${prefix}tik-tok
-▢ • ${prefix}tik-tok-audio
-▢ • ${prefix}xtwitter
-▢ • ${prefix}yt-mp3
-▢ • ${prefix}yt-mp4
-▢
-╰━━─「🎶」─━━
-
-╭━━⪩ BRINCADEIRAS ⪨━━
-▢
-▢ • ${prefix}abracar
-▢ • ${prefix}beijar
-▢ • ${prefix}biscoito
-▢ • ${prefix}cachorro
-▢ • ${prefix}cantada
-▢ • ${prefix}casal-do-dia
-▢ • ${prefix}chance
-▢ • ${prefix}curiosidade
-▢ • ${prefix}escolher
-▢ • ${prefix}eu-nunca
-▢ • ${prefix}gato
-▢ • ${prefix}jantar
-▢ • ${prefix}lutar
-▢ • ${prefix}matar
-▢ • ${prefix}menu18 (+18, se o admin ligar)
-▢ • ${prefix}pergunta
-▢ • ${prefix}piada
-▢ • ${prefix}pokemon
-▢ • ${prefix}ship
-▢ • ${prefix}socar
-▢ • ${prefix}tapa
-▢ • ${prefix}top5
-▢ • ${prefix}vd (verdade ou desafio)
-▢
-╰━━─「🎡」─━━
-
-╭━━⪩ ECONOMIA ⪨━━
-▢
-▢ • ${prefix}apostar
-▢ • ${prefix}carteira
-▢ • ${prefix}cassino
-▢ • ${prefix}depositar
-▢ • ${prefix}diario
-▢ • ${prefix}pix
-▢ • ${prefix}ricos
-▢ • ${prefix}rifa
-▢ • ${prefix}roleta
-▢ • ${prefix}roubar
-▢ • ${prefix}sacar
-▢
-╰━━─「💰」─━━
-
-╭━━⪩ JOGOS ⪨━━
-▢
-▢ • ${prefix}adivinhar
-▢ • ${prefix}chute
-▢ • ${prefix}dado
-▢ • ${prefix}forca
-▢ • ${prefix}moeda
-▢ • ${prefix}placar
-▢ • ${prefix}ppt
-▢ • ${prefix}quiz
-▢ • ${prefix}r (responder o quiz)
-▢ • ${prefix}rolar (dados de RPG)
-▢ • ${prefix}velha (jogo da velha)
-▢
-╰━━─「🎮」─━━
-
-╭━━⪩ IA ⪨━━
-▢
-▢ • ${prefix}deepseek
-▢ • ${prefix}flux
-▢ • ${prefix}gemini
-▢ • ${prefix}gpt-5-mini
-▢ • ${prefix}ia-sticker
-▢ • ${prefix}transcrever
-▢ • ${prefix}tts
-▢
-╰━━─「🚀」─━━
-
-╭━━⪩ CANVAS ⪨━━
-▢
-▢ • ${prefix}blur
-▢ • ${prefix}bolsonaro
-▢ • ${prefix}cadeia
-▢ • ${prefix}contraste
-▢ • ${prefix}espelhar
-▢ • ${prefix}gray
-▢ • ${prefix}inverter
-▢ • ${prefix}pixel
-▢ • ${prefix}rip
-▢
-╰━━─「❇」─━━`;
-}
-
-// ------------------------------------------------------------------
-// Menu por categorias: /menu mostra o índice, /menu jogos mostra só a
-// seção, /menu completo mostra tudo. As seções vêm do próprio texto de
-// menuMessage(), então basta editar o menu acima.
-// ------------------------------------------------------------------
-
-const CATEGORY_EMOJIS = {
-  dono: "👑", admins: "🛡️", principal: "⭐", utilidades: "🧰", consultas: "🔎",
-  efeitosdeaudio: "🎛️", texto: "🔤", downloads: "⬇️", brincadeiras: "😂",
-  economia: "💰", jogos: "🎮", ia: "🤖", canvas: "🎨",
-};
-
-const normalizeName = (text) =>
+export const normalizeName = (text) =>
   String(text || "")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
 
-/** Seções do menu: [{ key, title, text, count }] (sem o cabeçalho BEM VINDO). */
-export function menuSections(groupJid) {
-  const full = menuMessage(groupJid);
-  const blocks = full.match(/╭━━⪩ [^\n]+ ⪨━━[\s\S]*?╰━━─「[^」]*」─━━/g) || [];
-
-  return blocks
-    .map((text) => {
-      const title = text.match(/⪩ (.+?) ⪨/)[1];
-      return {
-        key: normalizeName(title),
-        title,
-        text,
-        count: (text.match(/^▢ • /gm) || []).length,
-      };
-    })
-    .filter((section) => section.count > 0 && section.key !== "bemvindo");
+// Transforma "warn @membro motivo" em: *(prefixo)warn* _@membro motivo_
+function formatItem(prefix, [usage, description]) {
+  const [command, ...rest] = usage.split(" ");
+  const args = rest.length ? ` _${rest.join(" ")}_` : "";
+  return `• *${prefix}${command}*${args} — ${description}`;
 }
 
-/** Acha a seção pelo nome (aceita só o começo: "efeitos", "admin"...). */
+function sectionText(prefix, category) {
+  const hint = category.hint ? `_${category.hint}_\n` : "";
+  const firstCommand = category.items[0][0].split(" ")[0];
+
+  return `${category.emoji} *${category.title}* — ${category.items.length} comandos
+${hint}━━━━━━━━━━━━━━━━━
+${category.items.map((item) => formatItem(prefix, item)).join("\n")}
+━━━━━━━━━━━━━━━━━
+💡 *${prefix}info ${firstCommand}* mostra como usar qualquer comando.
+↩️ *${prefix}menu* volta para as categorias.`;
+}
+
+/** Seções do menu: [{ key, title, emoji, word, text, count, items }]. */
+export function menuSections(groupJid) {
+  const prefix = getPrefix(groupJid);
+
+  return MENU_CATEGORIES.map((category) => ({
+    key: normalizeName(category.title),
+    title: category.title,
+    emoji: category.emoji,
+    word: category.word,
+    aliases: category.aliases || [],
+    items: category.items,
+    count: category.items.length,
+    text: sectionText(prefix, category),
+  }));
+}
+
+/** Acha a seção pelo nome ou apelido (aceita só o começo: "efeitos", "admin"...). */
 export function findMenuSection(groupJid, name) {
   const wanted = normalizeName(name);
   if (!wanted) return null;
 
   const sections = menuSections(groupJid);
+  const mainNames = (section) => [section.key, normalizeName(section.word)];
+  const names = (section) => [...mainNames(section), ...section.aliases.map(normalizeName)];
+
   return (
-    sections.find((section) => section.key === wanted) ||
-    sections.find((section) => section.key.startsWith(wanted) || wanted.startsWith(section.key)) ||
+    // 1º nome exato, 2º começo do nome principal, 3º começo de um apelido,
+    // 4º o que foi digitado começa com um nome ("jogoss" -> jogos).
+    sections.find((section) => names(section).includes(wanted)) ||
+    sections.find((section) => mainNames(section).some((n) => n.startsWith(wanted))) ||
+    sections.find((section) => section.aliases.some((alias) => normalizeName(alias).startsWith(wanted))) ||
+    sections.find((section) => names(section).some((n) => n.length >= 2 && wanted.startsWith(n))) ||
     null
   );
 }
 
-export function menuIndex(groupJid) {
-  const prefix = getPrefix(groupJid);
-  const header = menuMessage(groupJid).split("╰━━─「🪐」─━━")[0] + "╰━━─「🪐」─━━";
-  const sections = menuSections(groupJid);
-  const total = sections.reduce((sum, section) => sum + section.count, 0);
+/** Todos os itens do menu: [{ command, usage, description, category, categoryWords, emoji }]. */
+export function menuEntries() {
+  return MENU_CATEGORIES.flatMap((category) =>
+    category.items.map(([usage, description]) => ({
+      command: usage.split(" ")[0],
+      usage,
+      description,
+      category: category.title,
+      categoryWords: [category.word, ...category.aliases],
+      emoji: category.emoji,
+    })),
+  );
+}
 
-  const lines = sections.map((section) => {
-    const word = section.title.split(" ")[0].toLowerCase();
-    const emoji = CATEGORY_EMOJIS[section.key] || "▢";
-    return `${emoji} ${prefix}menu ${word} — ${section.title.toLowerCase()} (${section.count})`;
+export const isFullMenuChoice = (choice) => FULL_MENU_WORDS.includes(normalizeName(choice));
+
+function partOfDay(date) {
+  let hour;
+  try {
+    hour = Number(
+      new Intl.DateTimeFormat("pt-BR", { timeZone: TIMEZONE, hour: "numeric", hourCycle: "h23" }).format(date),
+    );
+  } catch {
+    hour = date.getHours();
+  }
+
+  if (hour >= 5 && hour < 12) return { greeting: "Bom dia", emoji: "🌅" };
+  if (hour >= 12 && hour < 18) return { greeting: "Boa tarde", emoji: "☀️" };
+  return { greeting: "Boa noite", emoji: "🌙" };
+}
+
+function formatDateTime(date) {
+  try {
+    return {
+      day: date.toLocaleDateString("pt-BR", { timeZone: TIMEZONE }),
+      time: date.toLocaleTimeString("pt-BR", { timeZone: TIMEZONE, hour: "2-digit", minute: "2-digit" }),
+    };
+  } catch {
+    return {
+      day: date.toLocaleDateString("pt-BR"),
+      time: date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+    };
+  }
+}
+
+export function formatUptime(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  if (days) return `${days}d ${hours}h`;
+  if (hours) return `${hours}h ${minutes}min`;
+  if (minutes) return `${minutes}min`;
+  return "menos de 1min";
+}
+
+/** Nome para a saudação: sem quebras de linha e no máximo 25 letras. */
+function cleanName(name) {
+  const text = String(name || "").replace(/[\r\n*_~`]+/g, " ").replace(/\s+/g, " ").trim();
+  return [...text].slice(0, 25).join("").trim();
+}
+
+function menuHeader(groupJid, { name, now = new Date() } = {}) {
+  const prefix = getPrefix(groupJid);
+  const { greeting, emoji } = partOfDay(now);
+  const { day, time } = formatDateTime(now);
+  const who = cleanName(name);
+  const total = MENU_CATEGORIES.reduce((sum, category) => sum + category.items.length, 0);
+
+  return `${emoji} *${greeting}${who ? `, ${who}` : ""}!*
+🤖 *${BOT_NAME}* às suas ordens.
+
+> 📅 ${day}  •  🕒 ${time}
+> ⌨️ Prefixo: *${prefix}*  •  🧩 v${pkg.version}
+> ⏱️ Online há ${formatUptime(process.uptime())}  •  📦 ${total} comandos`;
+}
+
+/** /menu: saudação + lista de categorias (cabe numa tela). */
+export function menuIndex(groupJid, options = {}) {
+  const prefix = getPrefix(groupJid);
+
+  const lines = MENU_CATEGORIES.map((category) => {
+    const label = normalizeName(category.title) === normalizeName(category.word) ? "" : ` — ${category.title.toLowerCase()}`;
+    return `${category.emoji} *${prefix}menu ${category.word}*${label} (${category.items.length})`;
   });
 
-  return `${header}
+  return `${menuHeader(groupJid, options)}
 
-╭━━⪩ CATEGORIAS (${total} comandos) ⪨━━
-▢
-${lines.map((line) => `▢ ${line}`).join("\n")}
-▢
-▢ 📜 ${prefix}menu completo — tudo de uma vez
-▢ ⚡ ${prefix}painel — usar com botões
-▢
-╰━━─「📚」─━━`;
+📚 *CATEGORIAS*
+_Mande o comando da categoria que quer ver:_
+
+${lines.join("\n")}
+
+✨ *ATALHOS*
+📜 *${prefix}menu completo* — tudo de uma vez
+🔎 *${prefix}buscar* _palavra_ — acha um comando
+❓ *${prefix}info* _comando_ — como usar
+⚡ *${prefix}painel* — menu com botões`;
+}
+
+/**
+ * /menu completo: todas as categorias (a lista fica atrás do "Ler mais").
+ * Só os comandos, sem descrição, para a legenda não ficar enorme: as
+ * descrições aparecem em /menu categoria e /info comando.
+ */
+export function menuMessage(groupJid, options = {}) {
+  const prefix = getPrefix(groupJid);
+
+  const sections = MENU_CATEGORIES.map((category) => {
+    const commands = category.items.map(([usage]) => {
+      const [command, ...rest] = usage.split(" ");
+      return `▸ ${prefix}${command}${rest.length ? ` _${rest.join(" ")}_` : ""}`;
+    });
+    return `${category.emoji} *${category.title}* (${category.items.length})\n${commands.join("\n")}`;
+  });
+
+  return `${menuHeader(groupJid, options)}
+
+📜 *MENU COMPLETO* — toque em _Ler mais_ 👇${readMore()}
+
+${sections.join("\n\n")}
+
+💡 *${prefix}menu jogos* (ou outra categoria) mostra o que cada comando faz.
+❓ *${prefix}info* _comando_ — como usar  •  🔎 *${prefix}buscar* _palavra_ — acha um comando`;
 }
 
 /**
@@ -411,6 +596,7 @@ const MENU_SECTIONS = [
       { title: "TikTok", info: "tik-tok" },
       { title: "Instagram", info: "instagram" },
       { title: "Pesquisar no YouTube", info: "yt-search" },
+      { title: "Vídeo para MP3", info: "to-mp3" },
     ],
   },
   {
@@ -437,15 +623,15 @@ const MENU_SECTIONS = [
     title: "🧰 Utilidades",
     rows: [
       { title: "Cotação do dólar", run: "cotacao" },
-      { title: "Gerar senha forte", run: "senha" },
-      { title: "Ranking de ativos", run: "rank" },
-      { title: "Regras do grupo", run: "regras" },
-      { title: "Chamar os admins", run: "admins" },
+      { title: "Que horas são no mundo", run: "hora" },
+      { title: "Converter medidas", info: "converter" },
       { title: "Calculadora", info: "calc" },
       { title: "Clima", info: "clima" },
       { title: "Wikipédia", info: "wiki" },
       { title: "Lembrete", info: "lembrete" },
-      { title: "QR Code", info: "qrcode" },
+      { title: "Gerar senha forte", run: "senha" },
+      { title: "Regras do grupo", run: "regras" },
+      { title: "Chamar os admins", run: "admins" },
     ],
   },
   {
@@ -455,8 +641,8 @@ const MENU_SECTIONS = [
       { title: "Fontes diferentes", info: "fonte" },
       { title: "Letra de música", info: "letra" },
       { title: "Encurtar link", info: "encurtar" },
+      { title: "QR Code", info: "qrcode" },
       { title: "Código Morse", info: "morse" },
-      { title: "Binário", info: "binario" },
       { title: "Texto ao contrário", info: "reverso" },
       { title: "IMC", info: "imc" },
       { title: "Quantos dias faltam", info: "dias-ate" },
@@ -495,45 +681,45 @@ const MENU_SECTIONS = [
     title: "🎮 Jogos",
     rows: [
       { title: "Quiz", run: "quiz" },
-      { title: "Adivinhe o número", run: "adivinhar" },
+      { title: "Termo (palavra de 5 letras)", run: "termo" },
+      { title: "Anagrama", run: "anagrama" },
+      { title: "Desafio de matemática", run: "matematica" },
+      { title: "Adivinhe a bandeira", run: "bandeira" },
       { title: "Forca", run: "forca" },
+      { title: "Adivinhe o número", run: "adivinhar" },
       { title: "Jogo da velha", info: "velha" },
-      { title: "Placar dos jogos", run: "placar" },
-      { title: "Verdade ou desafio", run: "vd" },
-      { title: "Eu nunca", run: "eu-nunca" },
       { title: "Pedra, papel e tesoura", run: "ppt pedra" },
-      { title: "Cara ou coroa", run: "moeda" },
-      { title: "Dados de RPG (d20)", run: "rolar" },
+      { title: "Placar dos jogos", run: "placar" },
     ],
   },
   {
     title: "😂 Brincadeiras",
     rows: [
       { title: "Piada", run: "piada" },
+      { title: "Frase para pensar", run: "frase" },
       { title: "Curiosidade", run: "curiosidade" },
-      { title: "Cantada", run: "cantada" },
       { title: "Casal do dia", run: "casal-do-dia" },
+      { title: "Verdade ou desafio", run: "vd" },
+      { title: "Eu nunca", run: "eu-nunca" },
       { title: "Top 5 do grupo", info: "top5" },
       { title: "Ship (casal)", info: "ship" },
       { title: "Bola 8 mágica", info: "pergunta" },
-      { title: "Escolher entre opções", info: "escolher" },
-      { title: "Pokémon aleatório", run: "pokemon" },
-      { title: "Foto de gato", run: "gato" },
+      { title: "Cara ou coroa", run: "moeda" },
     ],
   },
   {
     title: "ℹ️ Bot e grupo",
     rows: [
       { title: "Informações do grupo", run: "grupo" },
+      { title: "Procurar um comando", info: "buscar" },
       { title: "Falar com o dono", info: "report" },
       { title: "Próximos aniversários", run: "aniversariantes" },
       { title: "Criar enquete", info: "enquete" },
       { title: "Biscoito da sorte", run: "biscoito" },
-      { title: "Foto de cachorro", run: "cachorro" },
       { title: "Ping", run: "ping" },
       { title: "Status do bot", run: "status" },
       { title: "Meu perfil", run: "perfil" },
-      { title: "Meu LID", run: "meu-lid" },
+      { title: "Minha foto de perfil", run: "foto-perfil" },
     ],
   },
 ];
@@ -554,7 +740,7 @@ export function menuButtons(groupJid) {
 
   return [
     listButton("📋 Escolher comando", sections),
+    quickReply("📚 Menu", `${prefix}menu`),
     quickReply("🏓 Ping", `${prefix}ping`),
-    quickReply("💱 Cotação", `${prefix}cotacao`),
   ];
 }
