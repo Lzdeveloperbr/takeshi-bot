@@ -2,7 +2,7 @@
 
 ![Takeshi Bot](./assets/images/takeshi-bot.png)
 
-[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.38.0-blue)](https://github.com/guiireal/takeshi-bot)
+[![Version](https://img.shields.io/badge/Vers%C3%A3o-8.39.0-blue)](https://github.com/guiireal/takeshi-bot)
 [![Tests](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml/badge.svg)](https://github.com/guiireal/takeshi-bot-private/actions/workflows/test.yml)
 
 > Base para bots de WhatsApp multifuncional com diversos comandos prontos.
@@ -25,10 +25,12 @@ Esta versão é baseada no Takeshi Bot (créditos ao [Dev Gui](https://github.co
 | 🔎 Consultas (dados públicos) | `/cnpj`, `/cep`, `/ddd`, `/banco`, `/feriados`, `/isbn`, `/dominio`, `/taxas` (BrasilAPI, grátis) |
 | 🧰 Utilidades | `/calc`, `/clima`, `/cotacao`, `/wiki`, `/qrcode`, `/lembrete`, `/senha`, `/idade`, `/signo`, `/contar`, `/aleatorio`, `/admins` |
 | 👥 Grupo | `/add`, `/aprovar`, `/set-desc`, `/set-foto`, `/revogar-link`, `/grupo`, `/enquete`, `/regras` + `/set-regras`, `/rank`, `/inativos`, anti-flood (`/anti-flood`) e palavras proibidas (`/anti-palavra`, `/add-palavra`), boas-vindas com `@group`, `@count` e `@prefix` |
-| 🧩 Jogos novos | `/termo` (palavra de 5 letras, 🟩🟨⬛), `/anagrama`, `/matematica` (conta rápida), `/bandeira` (adivinhe o país): valem moedas e pontos no `/placar` |
+| 🧩 Jogos novos | `/termo` (palavra de 5 letras, 🟩🟨⬛), `/anagrama`, `/matematica` (conta rápida), `/bandeira` (adivinhe o país), `/charada` (o que é, o que é?): valem moedas e pontos no `/placar` |
+| 💍 Casamento | `/casar @membro` (a pessoa responde `/aceitar` ou `/recusar`), `/casamento` (com quem está casado e desde quando), `/casais` (todos os casais do grupo), `/divorciar` |
 | 🎮 Jogos e brincadeiras | `/frase`, `/quiz`, `/adivinhar` + `/placar`, `/vd` (verdade ou desafio), `/eu-nunca`, `/piada`, `/cantada`, `/curiosidade`, `/casal-do-dia`, `/top5`, `/ship`, `/ppt`, `/moeda`, `/pergunta`, `/escolher` |
 | 💰 Economia e níveis | `/diario`, `/carteira`, `/apostar`, `/pix`, `/ricos` (moedas do jogo, ganhas também no quiz, adivinhar e forca), `/nivel` e `/forca` |
 | 🎰 Mais economia e jogos | `/cassino`, `/roleta`, `/roubar` (com multa e prisão), `/depositar` e `/sacar` (banco protegido de roubo), `/rifa` + `/sortear-rifa`, `/velha` (jogo da velha) |
+| 💼 Ganhar moedas | `/trabalhar` (1x por hora, às vezes com bônus), `/pescar` (a cada 30 min: lixo, peixes ou tesouro lendário), `/crime` (a cada 2 h: ganha muito ou paga multa/vai preso; preso não trabalha nem pesca) |
 | 🧪 Utilidades extras | `/converter 10 km mi` (medidas, temperatura, dados...), `/hora Tóquio` (relógio mundial), `/foto-perfil @membro`, `/kcal`, `/cor`, `/nasa`, `/base64`; admins: `/blacklist` (remove quem voltar) |
 | ⚠️ Advertências | `/warn @membro motivo` (o motivo não se perde mais), `/unwarn @membro` (última, `2` ou `lista`), `/advertencias` (quem tem), `/limite-advertencias 3`; no limite a pessoa sai do grupo |
 | 🔞 Parte +18 | Desligada por padrão; admins de grupos só de adultos ligam com `/modo18 1`. Brincadeiras picantes **em texto, sem conteúdo explícito**: `/vd18`, `/eununca18`, `/cantada18`, `/piada18` (`/menu18`) |
