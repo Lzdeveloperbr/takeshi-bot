@@ -121,6 +121,15 @@ function writeJSON(jsonFile, data, formatIfNotExists = []) {
   atomicWriteFileSync(fullPath, JSON.stringify(data, null, 2));
 }
 
+/** Advertências (sistema de /warn): { [grupo]: { warnLimit, warns: { [membro]: [...] } } }. */
+export function readWarnsDatabase() {
+  return readJSON("warns", {});
+}
+
+export function saveWarnsDatabase(data) {
+  writeJSON("warns", data, {});
+}
+
 export function setAfkMember(groupId, memberId, reason) {
   const afkGroups = readJSON(AFK_GROUPS_FILE, {});
 

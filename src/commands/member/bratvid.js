@@ -2,13 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { BOT_EMOJI, BOT_NAME, PREFIX, TEMP_DIR } from "../../config.js";
 import { InvalidParameterError } from "../../errors/index.js";
-import { abrat } from "../../services/spider-x-api.js";
+import { abrat, hasSpiderApiToken } from "../../services/spider-x-api.js";
+import { buildTextSticker } from "../../services/textSticker.js";
 import { processAnimatedGifToSticker } from "../../services/sticker.js";
-import { getRandomName } from "../../utils/index.js";
+import { getRandomName, getUserName } from "../../utils/index.js";
+import { errorLog } from "../../utils/logger.js";
 
 export default {
   name: "bratvid",
-  description: "Gera figurinha animada no estilo brat com o texto informado.",
+  description: "Figurinha animada no estilo brat, aparecendo palavra por palavra (funciona mesmo sem token da Spider X).",
   commands: ["bratvid", "abrat"],
   usage: `${PREFIX}bratvid Nem judas mentiu tanto assim ☠️`,
   /**
@@ -19,7 +21,6 @@ export default {
     fullArgs,
     sendStickerFromFile,
     sendSuccessReact,
-    sendErrorReply,
     webMessage,
     userLid,
   }) => {
@@ -31,16 +32,32 @@ export default {
 
     await sendWaitReact();
 
-    const url = await abrat(fullArgs.trim());
+    const text = fullArgs.trim();
+    const metadata = {
+      username: getUserName(webMessage, userLid),
+      botName: `${BOT_EMOJI} ${BOT_NAME}`,
+    };
 
-    const response = await fetch(url);
+    // Com token, usa a Spider X; sem token (ou se ela falhar), faz aqui mesmo.
+    let response = null;
+    if (hasSpiderApiToken()) {
+      try {
+        const result = await fetch(await abrat(text));
+        if (result.ok) response = result;
+        else errorLog(`bratvid pela Spider X falhou (HTTP ${result.status}), fazendo no aparelho.`);
+      } catch (error) {
+        errorLog(`bratvid pela Spider X falhou, fazendo no aparelho: ${error.message}`);
+      }
+    }
 
-    if (!response.ok) {
-      const data = await response.json();
-
-      await sendErrorReply(
-        `Ocorreu um erro ao executar uma chamada remota para a Spider X API no comando bratvid!\n      \n📄 *Detalhes*: ${data.message}`,
-      );
+    if (!response) {
+      const sticker = await buildTextSticker(text, "bratvid", metadata);
+      try {
+        await sendSuccessReact();
+        await sendStickerFromFile(sticker);
+      } finally {
+        fs.rmSync(sticker, { force: true });
+      }
       return;
     }
 
@@ -52,16 +69,6 @@ export default {
 
       const gifBuffer = Buffer.from(await response.arrayBuffer());
       await fs.promises.writeFile(inputPath, gifBuffer);
-
-      const username =
-        webMessage.pushName ||
-        webMessage.notifyName ||
-        userLid.replace(/@lid/, "");
-
-      const metadata = {
-        username,
-        botName: `${BOT_EMOJI} ${BOT_NAME}`,
-      };
 
       finalStickerPath = await processAnimatedGifToSticker(inputPath, metadata);
 

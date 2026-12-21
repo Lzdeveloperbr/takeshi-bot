@@ -12,8 +12,8 @@ import {
 
 export default {
   name: "suporte",
-  description: "Suporte inteligente do Takeshi usando IA treinada",
-  commands: ["suporte", "help", "ajuda"],
+  description: "Tira dúvidas sobre o bot com inteligência artificial (precisa da chave da OpenAI no config).",
+  commands: ["suporte"],
   usage: `${PREFIX}suporte como instalar o Takeshi no Termux?
 
 Você também pode enviar uma imagem com o comando ${PREFIX}suporte

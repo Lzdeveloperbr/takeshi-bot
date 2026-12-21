@@ -17,6 +17,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { TEMP_DIR } from "../config.js";
+import { WarningError } from "../errors/index.js";
 import { getRandomName } from "../utils/index.js";
 
 const YT_DLP = process.env.YT_DLP_PATH || "yt-dlp";
@@ -28,7 +29,17 @@ const AI_SYSTEM_PROMPT =
   "Você é um assistente útil em um grupo de WhatsApp. Responda sempre em português do Brasil, " +
   "de forma clara e objetiva. Use a formatação do WhatsApp (*negrito*, _itálico_) em vez de Markdown.";
 
-export class FreeApiError extends Error {}
+/**
+ * Erro "esperado" dos serviços gratuitos (site fora do ar, link inválido...).
+ * Como é um WarningError, a pessoa recebe um aviso curto em vez da mensagem
+ * de erro técnica.
+ */
+export class FreeApiError extends WarningError {
+  constructor(message) {
+    super(message);
+    this.name = "FreeApiError";
+  }
+}
 
 function scheduleCleanup(filePath) {
   setTimeout(() => {

@@ -6,6 +6,7 @@
 import axios from "axios";
 import FormData from "form-data";
 import { LINKER_API_KEY, LINKER_BASE_URL, PREFIX } from "../config.js";
+import { WarningError } from "../errors/index.js";
 import { getSpiderApiToken } from "../utils/database.js";
 
 /**
@@ -55,7 +56,7 @@ function getUploadApiKey() {
     return spiderApiToken;
   }
 
-  throw new Error(messageIfKeyNotConfigured);
+  throw new WarningError(messageIfKeyNotConfigured);
 }
 
 export async function upload(imageBuffer, filename) {

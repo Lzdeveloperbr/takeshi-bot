@@ -1,88 +1,58 @@
-import { BOT_LID, OWNER_LID } from "../../config.js";
+import { BOT_LID, OWNER_LID, PREFIX } from "../../config.js";
 import { DangerError, InvalidParameterError } from "../../errors/index.js";
-import { onlyNumbers } from "../../utils/index.js";
-import { errorLog } from "../../utils/logger.js";
-import { getAllWarns, reactivateWarnByIndex } from "../../utils/warnSystem.js";
+import {
+  getAllWarns,
+  isProtectedFromWarns,
+  parseWarnTarget,
+  reactivateWarnByIndex,
+} from "../../utils/warnSystem.js";
+
+const at = (jid) => `@${String(jid).split("@")[0]}`;
+const LIST_WORDS = ["lista", "list", "ver", "listar"];
 
 export default {
   name: "warn-reactivate",
-  description: "Reativa uma advertência inválida.",
-  commands: [
-    "warn-reactivate",
-    "reativarwarn",
-    "reativaradvertencia",
-    "reativaradvt",
-  ],
+  description: "Devolve uma advertência que tinha sido tirada (a última ou a de número escolhido).",
+  commands: ["warn-reactivate", "reativarwarn", "reativaradvertencia", "reativaradvt"],
+  usage: `${PREFIX}reativar-advertencia @membro (devolve a última tirada)
+${PREFIX}reativar-advertencia @membro 2
+${PREFIX}reativar-advertencia @membro lista`,
   /**
    * @param {CommandHandleProps} props
    */
-  handle: async ({
-    args,
-    isReply,
-    replyLid,
-    remoteJid,
-    sendReply,
-    sendErrorReply,
-  }) => {
-    try {
-      let targetLid = null;
+  handle: async ({ webMessage, fullArgs, isReply, replyLid, remoteJid, userLid, socket, sendReply }) => {
+    const { targetLid, rest } = parseWarnTarget({ webMessage, fullArgs, isReply, replyLid, userLid });
 
-      if (isReply && replyLid) {
-        targetLid = replyLid;
-      } else if (args[0]?.includes("@")) {
-        targetLid = `${onlyNumbers(args[0])}@lid`;
-      } else {
-        throw new InvalidParameterError(
-          "Mencione um usuário ou responda a uma mensagem.",
-        );
-      }
-
-      if (!targetLid) {
-        throw new InvalidParameterError("Membro inválido!");
-      }
-
-      if (targetLid === BOT_LID || targetLid === OWNER_LID) {
-        throw new DangerError(
-          "Não é possível alterar advertências deste usuário.",
-        );
-      }
-
-      const action = args[1]?.toLowerCase();
-      const allWarns = getAllWarns(remoteJid, targetLid);
-      const invalidWarns = allWarns.filter((w) => !w.valid);
-
-      if (invalidWarns.length === 0) {
-        return sendReply("Usuário não tem advertências inválidas.");
-      }
-
-      if (action === "list") {
-        let msg = `📋 *Advertências inválidas de @${targetLid.split("@")[0]}:*\n\n`;
-        invalidWarns.forEach((w, i) => {
-          const date = new Date(w.timestamp).toLocaleDateString("pt-BR");
-          msg += `${i + 1}. "${w.reason}" (${date})\n`;
-        });
-        return sendReply(msg, [targetLid]);
-      }
-
-      if (action && !isNaN(action)) {
-        const index = parseInt(action, 10) - 1;
-        if (index >= 0 && index < invalidWarns.length) {
-          if (reactivateWarnByIndex(remoteJid, targetLid, index)) {
-            return sendReply(`✅ Advertência #${index + 1} reativada.`);
-          }
-        }
-      }
-
-      const lastIndex = invalidWarns.length - 1;
-
-      if (reactivateWarnByIndex(remoteJid, targetLid, lastIndex)) {
-        await sendReply(`✅ Última advertência inválida reativada.`);
-      } else {
-        await sendReply("❌ Falha ao reativar advertência.");
-      }
-    } catch (error) {
-      errorLog(JSON.stringify(error, null, 2));
-      await sendErrorReply(`Erro: ${error.message}`);
+    if (!targetLid) {
+      throw new InvalidParameterError("Marque o membro (@) ou responda a uma mensagem dele.");
     }
+
+    if (isProtectedFromWarns(targetLid, { ownerLid: OWNER_LID, botLids: [BOT_LID, socket?.user?.lid, socket?.user?.id] })) {
+      throw new DangerError("Não é possível mudar as advertências desse usuário.");
+    }
+
+    const action = rest[0]?.toLowerCase();
+    const removed = getAllWarns(remoteJid, targetLid).filter((warn) => !warn.valid);
+
+    if (!removed.length) {
+      await sendReply(`${at(targetLid)} não tem advertências tiradas para devolver.`, [targetLid]);
+      return;
+    }
+
+    if (LIST_WORDS.includes(action)) {
+      const lines = removed.map(
+        (warn, index) => `${index + 1}. _${warn.reason}_ (${new Date(warn.timestamp).toLocaleDateString("pt-BR")})`,
+      );
+      await sendReply(`📋 Advertências tiradas de ${at(targetLid)}:\n\n${lines.join("\n")}`, [targetLid]);
+      return;
+    }
+
+    const index = action && /^\d+$/.test(action) ? Number(action) - 1 : removed.length - 1;
+
+    if (!reactivateWarnByIndex(remoteJid, targetLid, index)) {
+      throw new InvalidParameterError(`Escolha um número de 1 a ${removed.length}.`);
+    }
+
+    await sendReply(`✅ Advertência nº ${index + 1} de ${at(targetLid)} devolvida.`, [targetLid]);
   },
 };

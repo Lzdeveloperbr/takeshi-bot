@@ -4,7 +4,7 @@ import { search } from "../../../services/spider-x-api.js";
 
 export default {
   name: "yt-search",
-  description: "Consulta Google",
+  description: "Pesquisa vídeos no YouTube e mostra os resultados.",
   commands: ["yt-search", "youtube-search"],
   usage: `${PREFIX}yt-search MC Hariel`,
   /**

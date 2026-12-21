@@ -68,6 +68,8 @@ High-value architectural notes:
 | `src/@types/index.d.ts` | Typing and documentation for command and middleware props. |
 | `src/services/spider-x-api.js` | Spider X integration for downloads, AI, Pinterest, Brat, and related endpoints. |
 | `src/services/sticker.js` | Sticker processing and EXIF handling. |
+| `src/services/textSticker.js` | Local (ffmpeg `drawtext`) text stickers for `ttp`/`attp`/`brat`/`bratvid`; used when there is no Spider X token or the API fails. Fonts are searched in `FONT_CANDIDATES` (Android `/system/fonts` first; override with `BOT_STICKER_FONT` or `assets/fonts/sticker.ttf`). |
+| `src/menu.js` | The whole text menu comes from `MENU_CATEGORIES` (`["command args", "short description"]` items): `/menu` index, `/menu <category>`, `/menu completo` and `/buscar` all read it. `src/test/menuAndGames.test.js` fails if a user-facing command is missing from it or an item points to a command that does not exist. |
 | `src/services/ffmpeg.js` | Media conversion and audio/video processing. |
 
 ## COMMAND_GUIDE
@@ -98,6 +100,9 @@ Command authoring rules:
 - keep commands focused and readable
 - prefer existing helpers and services over duplicating code
 - if a command needs persistence, go through `src/utils/database.js`
+- `args` is split by `|`, `/` and `\` (not spaces); for free text or "second word" parsing use `fullArgs`
+- when adding a user-facing command, add it to `MENU_CATEGORIES` in `src/menu.js` (the menu integrity test enforces it) and keep aliases unique across all commands
+- in-memory game state goes through `src/utils/games.js` (`startGame`/`getGame`/`endGame`, 5-minute idle expiry); game content lives in `src/data/`
 
 ## TYPING_AND_MIDDLEWARE
 
