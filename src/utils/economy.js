@@ -235,3 +235,86 @@ export function drawRaffle(groupId, random = Math.random) {
 
   return { winner, pot: raffle.pot, tickets: raffle.tickets[winner], total };
 }
+
+// ------------------------------------------------------------------
+// Trabalhar, pescar e crime (recompensas com tempo de espera)
+// ------------------------------------------------------------------
+
+export const WORK_COOLDOWN_MS = 60 * 60 * 1000;
+export const FISH_COOLDOWN_MS = 30 * 60 * 1000;
+export const CRIME_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+export const CRIME_SUCCESS_CHANCE = 0.6;
+
+/**
+ * Recompensa com tempo de espera (/trabalhar, /pescar). Quem está preso
+ * não pode. `field` guarda quando a pessoa usou pela última vez.
+ * @returns {{ ok: true, amount: number, balance: number } | { ok: false, reason: "jailed" | "cooldown", waitMs: number }}
+ */
+export function claimTimedReward(groupId, memberId, field, cooldownMs, amount, now = Date.now()) {
+  return updateWallets(groupId, (wallets) => {
+    const wallet = wallets[memberId];
+    const jailUntil = wallet.jailUntil || 0;
+    const last = wallet[field] || 0;
+
+    if (jailUntil > now) return { ok: false, reason: "jailed", waitMs: jailUntil - now };
+    if (last && now - last < cooldownMs) return { ok: false, reason: "cooldown", waitMs: cooldownMs - (now - last) };
+
+    const value = Math.max(0, Math.round(amount));
+    wallet[field] = now;
+    wallet.coins += value;
+
+    return { ok: true, amount: value, balance: wallet.coins };
+  });
+}
+
+/**
+ * Sorteia um item de uma lista onde o último número de cada item é o peso.
+ * @param {() => number} random gerador 0..1 (para testes)
+ */
+export function pickWeighted(items, random = Math.random) {
+  const total = items.reduce((sum, item) => sum + item[item.length - 1], 0);
+  let pick = random() * total;
+
+  for (const item of items) {
+    pick -= item[item.length - 1];
+    if (pick < 0) return item;
+  }
+
+  return items[items.length - 1];
+}
+
+/**
+ * /crime: 60% de chance de ganhar 250 a 600 moedas. Se der errado paga
+ * multa de 150 a 300 (que some) e, sem dinheiro para a multa, vai preso.
+ * @param {() => number} random gerador 0..1 (para testes)
+ */
+export function commitCrime(groupId, memberId, random = Math.random, now = Date.now()) {
+  return updateWallets(groupId, (wallets) => {
+    const wallet = wallets[memberId];
+    const jailUntil = wallet.jailUntil || 0;
+    const last = wallet.lastCrime || 0;
+
+    if (jailUntil > now) return { result: "jailed", waitMs: jailUntil - now };
+    if (last && now - last < CRIME_COOLDOWN_MS) {
+      return { result: "cooldown", waitMs: CRIME_COOLDOWN_MS - (now - last) };
+    }
+
+    wallet.lastCrime = now;
+
+    if (random() < CRIME_SUCCESS_CHANCE) {
+      const amount = 250 + Math.floor(random() * 351);
+      wallet.coins += amount;
+      return { result: "success", amount, balance: wallet.coins };
+    }
+
+    const fine = 150 + Math.floor(random() * 151);
+
+    if (wallet.coins >= fine) {
+      wallet.coins -= fine;
+      return { result: "fined", fine, balance: wallet.coins };
+    }
+
+    wallet.jailUntil = now + JAIL_MS;
+    return { result: "jail", waitMs: JAIL_MS };
+  });
+}

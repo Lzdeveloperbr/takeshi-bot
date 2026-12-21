@@ -103,6 +103,7 @@ Command authoring rules:
 - `args` is split by `|`, `/` and `\` (not spaces); for free text or "second word" parsing use `fullArgs`
 - when adding a user-facing command, add it to `MENU_CATEGORIES` in `src/menu.js` (the menu integrity test enforces it) and keep aliases unique across all commands
 - in-memory game state goes through `src/utils/games.js` (`startGame`/`getGame`/`endGame`, 5-minute idle expiry); game content lives in `src/data/`
+- economy changes go through `src/utils/economy.js` (atomic `updateWallets`); timed rewards use `claimTimedReward` (respects jail); marriages are stored with `saveMarriage`/`removeMarriage` in `database.js` and pending proposals live in `src/utils/marriage.js`
 
 ## TYPING_AND_MIDDLEWARE
 

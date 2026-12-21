@@ -30,6 +30,7 @@ const DISABLED_COMMANDS_FILE = "disabled-commands";
 const GROUP_SCHEDULE_FILE = "group-schedule";
 const BIRTHDAYS_FILE = "birthdays";
 const RAFFLES_FILE = "raffles";
+const MARRIAGES_FILE = "marriages";
 const BLACKLIST_FILE = "blacklist";
 const GROUP_MESSAGES_FILE = "group-messages";
 const DAILY_MESSAGES_FILE = "daily-messages";
@@ -717,7 +718,17 @@ export function removeBannedWord(groupId, word) {
   return true;
 }
 
-const WALLET_DEFAULTS = { coins: 0, bank: 0, lastDaily: 0, streak: 0, lastSteal: 0, jailUntil: 0 };
+const WALLET_DEFAULTS = {
+  coins: 0,
+  bank: 0,
+  lastDaily: 0,
+  streak: 0,
+  lastSteal: 0,
+  jailUntil: 0,
+  lastWork: 0,
+  lastFish: 0,
+  lastCrime: 0,
+};
 
 /**
  * Carteira de moedas de um membro no grupo.
@@ -881,6 +892,63 @@ export function saveRaffle(groupId, raffle) {
   else delete raffles[groupId];
 
   writeJSON(RAFFLES_FILE, raffles, {});
+}
+
+/**
+ * Casamentos do grupo. Cada lado guarda o outro:
+ * { [groupId]: { [memberId]: { partner, since } } }
+ */
+export function getMarriage(groupId, memberId) {
+  const marriages = readJSON(MARRIAGES_FILE, {});
+
+  return marriages[groupId]?.[memberId] || null;
+}
+
+export function getGroupMarriages(groupId) {
+  const marriages = readJSON(MARRIAGES_FILE, {});
+
+  return marriages[groupId] || {};
+}
+
+/** @returns {boolean} false se um dos dois já está casado. */
+export function saveMarriage(groupId, memberA, memberB, since = Date.now()) {
+  const marriages = readJSON(MARRIAGES_FILE, {});
+  const group = marriages[groupId] || {};
+
+  if (memberA === memberB || group[memberA] || group[memberB]) {
+    return false;
+  }
+
+  group[memberA] = { partner: memberB, since };
+  group[memberB] = { partner: memberA, since };
+  marriages[groupId] = group;
+  writeJSON(MARRIAGES_FILE, marriages, {});
+
+  return true;
+}
+
+/** Desfaz o casamento. @returns {{ partner: string, since: number } | null} */
+export function removeMarriage(groupId, memberId) {
+  const marriages = readJSON(MARRIAGES_FILE, {});
+  const group = marriages[groupId] || {};
+  const marriage = group[memberId];
+
+  if (!marriage) {
+    return null;
+  }
+
+  delete group[memberId];
+
+  if (group[marriage.partner]?.partner === memberId) {
+    delete group[marriage.partner];
+  }
+
+  if (Object.keys(group).length) marriages[groupId] = group;
+  else delete marriages[groupId];
+
+  writeJSON(MARRIAGES_FILE, marriages, {});
+
+  return marriage;
 }
 
 export function getBlacklist(groupId) {

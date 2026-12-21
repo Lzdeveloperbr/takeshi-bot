@@ -1,5 +1,5 @@
 /**
- * Funções dos jogos /termo, /anagrama, /bandeira e /matematica.
+ * Funções dos jogos /termo, /anagrama, /bandeira, /matematica e /charada.
  * Ficam aqui (separadas dos comandos) para serem fáceis de testar.
  */
 import { randomInt } from "node:crypto";
@@ -98,6 +98,15 @@ export function matchesAnswer(input, accepted) {
   const wanted = clean(input);
 
   return Boolean(wanted) && accepted.some((name) => clean(name) === wanted);
+}
+
+/**
+ * Resposta de charada: aceita "pente", "é o pente", "acho que é o pente"...
+ */
+export function matchesRiddle(input, accepted) {
+  const text = normalizeWord(input).replace(/^(acho que e|acho que|sera que e|e|eh|seria|resposta)\s+/, "");
+  // "pentes" também vale para "pente".
+  return matchesAnswer(text, accepted) || (text.length > 3 && matchesAnswer(text.replace(/s$/, ""), accepted));
 }
 
 /** Dica progressiva: "B R _ _ _ L" (mostra as primeiras letras). */
